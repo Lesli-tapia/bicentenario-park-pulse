@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The visitor flow lives in `src/parque/visit-engine.ts` (framework-free state machine); React screens in `src/parque/ParqueApp.tsx` only subscribe and call its actions. Why: timing, audio and navigation must stay in one place, as in the original app.
+- Screens are selected by the URL hash (`/#evento`, `/#ruta`, ...) on the `/` route, not by separate routes. Why: printed access QR codes point at these hash addresses.
+- All images, maps, audio and fonts are uploaded assets (`src/assets/parque/*.asset.json`) read only through `src/parque/media.ts`. Why: keeps binaries out of the repository.
+- App styles are scoped under `.pb` in `src/styles.css` and use the brand tokens defined there. Why: the original global element styles must not leak into other pages.
+- Crowd-level rules live in `src/lib/crowd.ts`; `/api/crowd` reads `CROWD_API_URL` when set and otherwise returns the shared simulation. Why: one source for thresholds on server and client.
+- Visit state and reviews stay in the visitor's browser storage. Why: the app is anonymous by design and collects no personal data.

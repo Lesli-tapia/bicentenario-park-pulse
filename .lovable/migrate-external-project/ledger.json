@@ -1,0 +1,114 @@
+[
+  {
+    "capability": "code: nine-screen visitor flow (evento, ruta, transporte, verificado, llegada, valoracion, etiquetas, gracias, recomendaciones)",
+    "source": "public/app.js + modules (vanilla JS, hash navigation)",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "code: access QR page",
+    "source": "public/acceso.html",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "code: exhibitor demo controls (?demo=1)",
+    "source": "public/app.js",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "schema",
+    "source": "none detected (no database)",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "records",
+    "source": "none; visit state and reviews live in each visitor's browser (localStorage) by design",
+    "outcome": "keep in browser",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "auth identities",
+    "source": "none detected (anonymous app)",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "authorization",
+    "source": "none detected",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "uploaded file bytes: images, maps, audio, fonts",
+    "source": "public/assets",
+    "outcome": "migrate to Lovable asset storage",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "public endpoint: GET /api/crowd",
+    "source": "tools/dev-server.mjs (simulation or CROWD_API_URL proxy), backend/server.py",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "public endpoint: POST /api/crowd (detector ingest with CROWD_WRITE_TOKEN)",
+    "source": "backend/server.py",
+    "outcome": "pending decision",
+    "status": "pending",
+    "next_action": "Waiting on the user's answer about a real detector; needs stored measurements and a write token"
+  },
+  {
+    "capability": "external providers",
+    "source": "none (no payments, email, analytics, AI)",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "callbacks / webhooks / schedules",
+    "source": "optional upstream polling in backend/server.py (upstream_url empty)",
+    "outcome": "covered by CROWD_API_URL proxy",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "secrets",
+    "source": "CROWD_API_URL (optional), CROWD_WRITE_TOKEN (detector ingest only)",
+    "outcome": "optional",
+    "status": "pending",
+    "next_action": "Only needed if a real detector is used"
+  },
+  {
+    "capability": "fonts licensing",
+    "source": "Coco Gothic trial (CC BY-NC), Creato Display",
+    "outcome": "carried over as-is",
+    "status": "migrated",
+    "next_action": "User should hold a commercial Coco Gothic licence before commercial use"
+  },
+  {
+    "capability": "cutover",
+    "source": "Netlify static publish of /public; Windows local launcher",
+    "outcome": "replace with Lovable publish",
+    "status": "pending",
+    "next_action": "Publish in Lovable; regenerate access QR codes with the new address"
+  },
+  {
+    "capability": "verification",
+    "source": "tests/frontend.test.mjs, tests/test_crowd.py",
+    "outcome": "port to vitest + browser check",
+    "status": "verified",
+    "next_action": "Audio playback could not be heard in the automated check; listen once in the preview"
+  }
+]

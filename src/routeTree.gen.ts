@@ -10,33 +10,73 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccesoRouteImport } from './routes/acceso'
+import { Route as AccesoDothtmlRouteImport } from './routes/acceso[.]html'
+import { Route as MapaRouteImport } from './routes/mapa'
+import { Route as ApiCrowdRouteImport } from './routes/api/crowd'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccesoRoute = AccesoRouteImport.update({
+  id: '/acceso',
+  path: '/acceso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccesoDothtmlRoute = AccesoDothtmlRouteImport.update({
+  id: '/acceso.html',
+  path: '/acceso.html',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MapaRoute = MapaRouteImport.update({
+  id: '/mapa',
+  path: '/mapa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCrowdRoute = ApiCrowdRouteImport.update({
+  id: '/api/crowd',
+  path: '/api/crowd',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acceso': typeof AccesoRoute
+  '/acceso.html': typeof AccesoDothtmlRoute
+  '/mapa': typeof MapaRoute
+  '/api/crowd': typeof ApiCrowdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acceso': typeof AccesoRoute
+  '/acceso.html': typeof AccesoDothtmlRoute
+  '/mapa': typeof MapaRoute
+  '/api/crowd': typeof ApiCrowdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/acceso': typeof AccesoRoute
+  '/acceso.html': typeof AccesoDothtmlRoute
+  '/mapa': typeof MapaRoute
+  '/api/crowd': typeof ApiCrowdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/acceso' | '/acceso.html' | '/mapa' | '/api/crowd'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/acceso' | '/acceso.html' | '/mapa' | '/api/crowd'
+  id: '__root__' | '/' | '/acceso' | '/acceso.html' | '/mapa' | '/api/crowd'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccesoRoute: typeof AccesoRoute
+  AccesoDothtmlRoute: typeof AccesoDothtmlRoute
+  MapaRoute: typeof MapaRoute
+  ApiCrowdRoute: typeof ApiCrowdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +88,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/acceso': {
+      id: '/acceso'
+      path: '/acceso'
+      fullPath: '/acceso'
+      preLoaderRoute: typeof AccesoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acceso.html': {
+      id: '/acceso.html'
+      path: '/acceso.html'
+      fullPath: '/acceso.html'
+      preLoaderRoute: typeof AccesoDothtmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mapa': {
+      id: '/mapa'
+      path: '/mapa'
+      fullPath: '/mapa'
+      preLoaderRoute: typeof MapaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/crowd': {
+      id: '/api/crowd'
+      path: '/api/crowd'
+      fullPath: '/api/crowd'
+      preLoaderRoute: typeof ApiCrowdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccesoRoute: AccesoRoute,
+  AccesoDothtmlRoute: AccesoDothtmlRoute,
+  MapaRoute: MapaRoute,
+  ApiCrowdRoute: ApiCrowdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
