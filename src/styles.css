@@ -621,6 +621,59 @@
     min-height: 36px;
     padding: 6px 10px;
   }
+  /* /acceso: access QR codes, one per event */
+  .pb .access {
+    max-width: 1100px;
+    margin-inline: auto;
+    padding-bottom: 48px;
+  }
+  .pb .access #address,
+  .pb .access-link {
+    overflow-wrap: anywhere;
+  }
+  .pb .access-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 24px;
+    margin-top: 24px;
+  }
+  .pb .access-code {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 16px;
+    border: 1.5px solid var(--brand-turquoise);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .pb .access-code h2 {
+    margin: 0;
+    font-weight: 900;
+  }
+  .pb .access-code .qr {
+    margin: 16px auto;
+    padding: 0;
+    aspect-ratio: 1;
+    background: #fff;
+    animation: none;
+  }
+  .pb .access-link {
+    display: block;
+    margin-bottom: 14px;
+    font-size: 14px;
+    color: var(--brand-blue);
+  }
+  .pb .access-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+  }
+  .pb .access-code p[role="status"] {
+    min-height: 1.4em;
+    margin: 10px 0 0;
+    font-size: 14px;
+  }
   .pb label {
     display: block;
   }

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { crowdLevel, detectorSnapshot, parseReading, simulatedSnapshot } from "@/lib/crowd";
 import { normalizeUpstream } from "@/lib/crowd.server";
-import { accessLink } from "@/parque/access-link";
+import { accessLink, linkedEvent, publicAddress, PUBLISHED_ADDRESS } from "@/parque/access-link";
+import { qrModules, qrPngScale, qrSvg } from "@/parque/qr-export";
 import { config, mainEvent, recommendations } from "@/parque/config";
 import { events, routeNodes } from "@/parque/events";
 import { journey, route } from "@/parque/route";
@@ -76,6 +77,49 @@ describe("QR codes", () => {
     expect(accessLink("http://127.0.0.1:8080")).toBeNull();
     expect(accessLink("ftp://parque.example.com")).toBeNull();
     expect(accessLink("no es una dirección")).toBeNull();
+  });
+
+  it("builds one access link per event that opens its description", () => {
+    const ids = ["festival-flores", "cultura-quitena", "musica-en-vivo", "memorias-quito"];
+    expect(events.map((e) => e.id).sort()).toEqual([...ids].sort());
+    for (const id of ids) {
+      const link = accessLink("https://parque.example.com/acceso?x=1", id);
+      expect(link).toBe(`https://parque.example.com/acceso?evento=${id}#evento`);
+      const url = new URL(link ?? "");
+      expect(linkedEvent(url.search, url.hash)).toBe(id);
+    }
+    expect(accessLink("https://parque.example.com", "otro-evento")).toBeNull();
+  });
+
+  it("only treats a known event on the description screen as an access link", () => {
+    expect(linkedEvent("?evento=musica-en-vivo", "")).toBe("musica-en-vivo");
+    expect(linkedEvent("?evento=musica-en-vivo&demo=1", "#evento")).toBe("musica-en-vivo");
+    expect(linkedEvent("?evento=musica-en-vivo", "#ruta")).toBeNull();
+    expect(linkedEvent("?evento=otro-evento", "#evento")).toBeNull();
+    expect(linkedEvent("", "#evento")).toBeNull();
+  });
+
+  it("uses the public address instead of a preview or local one", () => {
+    expect(publicAddress("https://parque.example.com")).toBe("https://parque.example.com");
+    expect(publicAddress("http://192.168.1.10:8080")).toBe("http://192.168.1.10:8080");
+    expect(publicAddress(PUBLISHED_ADDRESS)).toBe(PUBLISHED_ADDRESS);
+    for (const origin of [
+      "http://localhost:8080",
+      "https://id-preview--3ff8b7f0-0fc8-478c-9e2a-b54982e05316.lovable.app",
+      "https://preview--bicentenario-park-pulse.lovable.app",
+      "https://3ff8b7f0-0fc8-478c-9e2a-b54982e05316.lovableproject.com",
+    ])
+      expect(publicAddress(origin)).toBe(PUBLISHED_ADDRESS);
+  });
+
+  it("exports print-ready codes: white background, quiet zone, at least 2048 px", async () => {
+    const modules = await qrModules("https://parque.example.com/?evento=memorias-quito#evento");
+    const n = modules.length;
+    const svg = qrSvg(modules);
+    expect(svg).toContain(`viewBox="0 0 ${n + 8} ${n + 8}"`);
+    expect(svg).toContain(`<rect width="${n + 8}" height="${n + 8}" fill="#ffffff"/>`);
+    expect(svg).toContain("M4 4h1v1h-1z");
+    expect(qrPngScale(n) * (n + 8)).toBeGreaterThanOrEqual(2048);
   });
 });
 

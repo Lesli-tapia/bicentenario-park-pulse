@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import type { CrowdSnapshot } from "@/lib/crowd";
+import { linkedEvent } from "./access-link";
 import { AudioController, routeFiles } from "./audio";
 import { config } from "./config";
 import { getEvent, routeInstructions, type ParkEvent } from "./events";
@@ -143,6 +144,23 @@ export class VisitEngine {
   constructor() {
     const stored = readJson<VisitState>(VISIT_KEY);
     this.state = stored && stored.version === 2 ? stored : fresh();
+    // An access QR link (?evento=<id>#evento) always opens that event's description,
+    // whatever was visited before. Reviews are stored separately and are kept.
+    const linked = linkedEvent(location.search, location.hash);
+    if (linked) {
+      if (this.state.event !== linked || this.state.active)
+        this.state = {
+          ...fresh(),
+          event: linked,
+          origin: this.state.lastLocation || "information",
+          lastLocation: this.state.lastLocation,
+          visits: this.state.visits ?? {},
+        };
+      // Drop the parameter so a reload keeps whatever the visitor chooses next.
+      const url = new URL(location.href);
+      url.searchParams.delete("evento");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    }
     this.event = getEvent(this.state.event);
     this.state.event = this.event.id;
     this.state.visits = {
