@@ -35,5 +35,5 @@ use the editor.
 - Screens are selected by the URL hash (`/#evento`, `/#ruta`, ...) on the `/` route, not by separate routes. Why: printed access QR codes point at these hash addresses.
 - All images, maps, audio and fonts are uploaded assets (`src/assets/parque/*.asset.json`) read only through `src/parque/media.ts`. Why: keeps binaries out of the repository.
 - App styles are scoped under `.pb` in `src/styles.css` and use the brand tokens defined there. Why: the original global element styles must not leak into other pages.
-- Crowd-level rules live in `src/lib/crowd.ts`; `/api/crowd` reads `CROWD_API_URL` when set and otherwise returns the shared simulation. Why: one source for thresholds on server and client.
+- Crowd-level rules live in `src/lib/crowd.ts`; the detector POSTs counts to `/api/crowd` (or `/api/public/crowd`) with the `CROWD_WRITE_TOKEN` bearer token, the latest reading is stored in `crowd_readings`, and GET `/api/crowd` serves it (or proxies `CROWD_API_URL` when set). No fresh reading means "not available", never simulated numbers. Why: one source for thresholds and one shared live value for every visitor.
 - Visit state and reviews stay in the visitor's browser storage. Why: the app is anonymous by design and collects no personal data.

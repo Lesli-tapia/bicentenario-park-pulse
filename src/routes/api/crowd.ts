@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readCrowd } from "@/lib/crowd.server";
+import { ingestCrowd, readCrowd } from "@/lib/crowd.server";
 
-// Public, read-only crowd level for the event screen. Returns no personal data.
+// Crowd level for the event screen (GET, no personal data) and detector ingest (POST, token required).
 export const Route = createFileRoute("/api/crowd")({
   server: {
     handlers: {
@@ -10,6 +10,7 @@ export const Route = createFileRoute("/api/crowd")({
         if (!snapshot) return new Response(null, { status: 503 });
         return Response.json(snapshot, { headers: { "Cache-Control": "no-store" } });
       },
+      POST: async ({ request }) => ingestCrowd(request),
     },
   },
 });

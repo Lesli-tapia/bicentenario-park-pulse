@@ -1,7 +1,7 @@
 import qrcode from "qrcode-generator";
 import { describe, expect, it } from "vitest";
 
-import { crowdLevel, simulatedSnapshot } from "@/lib/crowd";
+import { crowdLevel, detectorSnapshot, parseReading, simulatedSnapshot } from "@/lib/crowd";
 import { normalizeUpstream } from "@/lib/crowd.server";
 import { accessLink } from "@/parque/access-link";
 import { config, mainEvent, recommendations } from "@/parque/config";
@@ -110,5 +110,36 @@ describe("crowd level", () => {
       source: "detector",
     });
     expect(normalizeUpstream({ count: null })).toMatchObject({ count: null, level: null });
+  });
+
+  it("accepts only valid, current detector readings", () => {
+    const now = 1_800_000_000_000;
+    const t = now / 1000;
+    for (const count of [true, -1, 2.5, "3", null, 100001])
+      expect(parseReading({ count }, now)).toBeNull();
+    expect(parseReading({ count: 3 }, now)).toEqual({ count: 3, observedAt: t });
+    expect(parseReading({ count: 3, observed_at: t - 10 }, now)).not.toBeNull();
+    expect(parseReading({ count: 3, observed_at: t - 100 }, now)).toBeNull();
+    expect(parseReading({ count: 3, observed_at: t + 6 }, now)).toBeNull();
+    expect(parseReading({ count: 3, event_id: "otro-evento" }, now)).toBeNull();
+    expect(parseReading([3], now)).toBeNull();
+  });
+
+  it("shows the detector count while fresh and 'not available' after 10 seconds", () => {
+    const now = 1_800_000_000_000;
+    const reading = { count: 16, observedAt: now / 1000 };
+    expect(detectorSnapshot(reading, now + 10_000)).toMatchObject({
+      count: 16,
+      level: "alta",
+      source: "detector",
+      stale: false,
+    });
+    expect(detectorSnapshot(reading, now + 10_001)).toMatchObject({
+      count: null,
+      level: null,
+      source: "unavailable",
+      stale: true,
+    });
+    expect(detectorSnapshot(null, now)).toMatchObject({ count: null, level: null });
   });
 });

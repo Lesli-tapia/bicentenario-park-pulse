@@ -22,8 +22,8 @@
   },
   {
     "capability": "schema",
-    "source": "none detected (no database)",
-    "outcome": "not_applicable",
+    "source": "none in source; added crowd_readings for the detector",
+    "outcome": "created in Lovable Cloud",
     "status": "verified",
     "next_action": null
   },
@@ -58,16 +58,16 @@
   {
     "capability": "public endpoint: GET /api/crowd",
     "source": "tools/dev-server.mjs (simulation or CROWD_API_URL proxy), backend/server.py",
-    "outcome": "migrate",
+    "outcome": "migrate; serves the stored detector reading, \"unavailable\" after 10 s without one",
     "status": "verified",
     "next_action": null
   },
   {
     "capability": "public endpoint: POST /api/crowd (detector ingest with CROWD_WRITE_TOKEN)",
     "source": "backend/server.py",
-    "outcome": "pending decision",
-    "status": "pending",
-    "next_action": "Waiting on the user's answer about a real detector; needs stored measurements and a write token"
+    "outcome": "migrate (also at /api/public/crowd); latest reading stored in Lovable Cloud",
+    "status": "verified",
+    "next_action": "User points the detector at the published address with the CROWD_WRITE_TOKEN bearer token"
   },
   {
     "capability": "external providers",
@@ -86,9 +86,9 @@
   {
     "capability": "secrets",
     "source": "CROWD_API_URL (optional), CROWD_WRITE_TOKEN (detector ingest only)",
-    "outcome": "optional",
-    "status": "pending",
-    "next_action": "Only needed if a real detector is used"
+    "outcome": "CROWD_WRITE_TOKEN generated in project secrets; CROWD_API_URL optional",
+    "status": "verified",
+    "next_action": "Copy the token from project secrets into the detector"
   },
   {
     "capability": "fonts licensing",
