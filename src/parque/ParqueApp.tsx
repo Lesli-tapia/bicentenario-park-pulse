@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -12,7 +13,7 @@ import { eventImageUrl } from "./media";
 import { ParqueShell } from "./ParqueShell";
 import { QrCode } from "./QrCode";
 import { RouteMap } from "./RouteMap";
-import { DEMO_STEPS, RECOMMEND_TAGS, VisitEngine, type Action } from "./visit-engine";
+import { DEMO_STEPS, VisitEngine, type Action } from "./visit-engine";
 
 const EngineContext = createContext<VisitEngine | null>(null);
 
@@ -95,12 +96,27 @@ export function ParqueApp() {
   );
 }
 
+/** One-line card title that fades out at the edge when the name does not fit. */
+function CardTitle({ name }: { name: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  useEffect(() => {
+    const title = ref.current;
+    if (title) setOverflowing(title.scrollWidth > title.clientWidth + 1);
+  }, [name]);
+  return (
+    <h2 ref={ref} title={name} className={overflowing ? "overflowing-title" : undefined}>
+      {name}
+    </h2>
+  );
+}
+
 function Screen({ engine }: { engine: VisitEngine }) {
   const { event, state } = engine;
   switch (engine.screen) {
     case "evento": {
-      const average = engine.average();
-      const stars = Math.round(average);
+      const results = engine.results();
+      const stars = Math.round(results.rating ?? 0);
       return (
         <>
           <img
@@ -111,16 +127,18 @@ function Screen({ engine }: { engine: VisitEngine }) {
             height={798}
             fetchPriority="high"
           />
-          <div className="rating" aria-label="Valoración del evento">
+          <div id="event-rating" className="rating" aria-label="Valoración del evento">
             {"★".repeat(stars)}
             {"☆".repeat(5 - stars)}
           </div>
-          <p className="status">Valoración local: {average.toFixed(1)} de 5</p>
+          <p id="rating-label" className="status">
+            {engine.ratingLabel()}
+          </p>
           <h1>{event.name}</h1>
-          <div className="category">{event.category}</div>
+          <div className="category">Evento {event.category.toLowerCase()}</div>
           <p className="description">{event.description}</p>
-          <div className="chips">
-            {event.tags.map((tag) => (
+          <div className="chips main-tags" id="main-tags" key={results.mainTags.join("|")}>
+            {results.mainTags.map((tag) => (
               <span className="chip" key={tag}>
                 {tag}
               </span>
@@ -131,15 +149,18 @@ function Screen({ engine }: { engine: VisitEngine }) {
           </p>
           <p className="status">
             A pie: {event.walk} min · {event.place} · {event.accessibility} · {event.time}
+            {event.provisional ? " · Información y ruta provisionales" : ""}
           </p>
           <h2>¡ESCOGE TU RUTA!</h2>
           <RouteMap event={event} origin={engine.origin} />
           <div className="actions">
             <Act action="walk" className="teal">
-              <Icon kind="walk" /> CAMINAR AL LUGAR
+              <Icon kind="walk" />
+              <span>CAMINAR AL LUGAR</span>
             </Act>
             <Act action="ride" className="primary">
-              <Icon kind="bus" /> SOLICITAR TRANSPORTE
+              <Icon kind="bus" />
+              <span>SOLICITAR TRANSPORTE</span>
             </Act>
           </div>
         </>
@@ -181,7 +202,7 @@ function Screen({ engine }: { engine: VisitEngine }) {
           </p>
           <div className="chips">
             <span className="chip">Ruta: {event.walk} min</span>
-            <span className="chip">Sin escaleras</span>
+            <span className="chip">{event.accessibility}</span>
           </div>
           <RouteMap large event={event} origin={engine.origin} />
           <Act action="voice" className="teal">
@@ -205,7 +226,9 @@ function Screen({ engine }: { engine: VisitEngine }) {
     case "verificado":
       return (
         <div className="center spaced confirmation">
-          <div className="check">✓</div>
+          <div className="check original-check">
+            <Icon kind="registered" />
+          </div>
           <h1>TU TRANSPORTE HA SIDO VERIFICADO CON ÉXITO</h1>
           <p>Todo está listo para continuar hacia tu destino.</p>
         </div>
@@ -213,8 +236,8 @@ function Screen({ engine }: { engine: VisitEngine }) {
     case "llegada":
       return (
         <div className="center spaced confirmation">
-          <div className="check">
-            <Icon kind="pin" />
+          <div className="check original-check">
+            <Icon kind="arrival" />
           </div>
           <h1>¡HAS LLEGADO A TU DESTINO!</h1>
           <p>Disfruta de {event.name}.</p>
@@ -267,7 +290,7 @@ function Screen({ engine }: { engine: VisitEngine }) {
           </h1>
           <p>Elige las opciones que más te gusten</p>
           <div className="tags">
-            {RECOMMEND_TAGS.map((tag) => {
+            {event.recommendationOptions.map((tag) => {
               const chosen = state.tags.includes(tag);
               return (
                 <button key={tag} aria-pressed={chosen} onClick={() => engine.toggleTag(tag)}>
@@ -290,7 +313,9 @@ function Screen({ engine }: { engine: VisitEngine }) {
     case "gracias":
       return (
         <div className="center spaced">
-          <div className="check">✓</div>
+          <div className="check original-check">
+            <Icon kind="registered" />
+          </div>
           <h1>¡GRACIAS!</h1>
           <p>{state.review ? "Tu opinión nos ayudará a mejorar" : "Gracias por tu atención"}</p>
           <div className="actions">
@@ -314,7 +339,7 @@ function Screen({ engine }: { engine: VisitEngine }) {
             <br />
             EXPLORANDO?
           </h1>
-          <p>Creemos que estos lugares podrían interesarte</p>
+          <p>Descubre otros eventos y proyectos que podrían interesarte</p>
           {events
             .filter((e) => e.id !== event.id)
             .map((e) => (
@@ -339,19 +364,23 @@ function Screen({ engine }: { engine: VisitEngine }) {
                     loading="lazy"
                     width={982}
                     height={798}
-                    style={{ objectPosition: e.position }}
                   />
                 </div>
                 <div className="event-info">
-                  <h2>{e.name}</h2>
+                  <CardTitle name={e.name} />
                   <p>
-                    <Icon kind="pin" /> {e.place}
+                    <Icon kind="pin" />
+                    <span title={e.place}>{e.place}</span>
                   </p>
                   <p>
-                    <Icon kind="clock" /> {e.time}
+                    <Icon kind="clock" />
+                    <span title={e.time}>{e.time}</span>
                   </p>
                   <p>
-                    <Icon kind="person" /> Afluencia {e.crowd.toLowerCase()}
+                    <Icon kind="person" />
+                    <span title={`Afluencia ${e.crowd.toLowerCase()}`}>
+                      Afluencia {e.crowd.toLowerCase()}
+                    </span>
                   </p>
                 </div>
               </article>

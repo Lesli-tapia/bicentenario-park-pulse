@@ -15,6 +15,20 @@
       "when": 1795799056217,
       "tag": "0001_restrict_crowd_readings_read",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796074816594,
+      "tag": "0002_create_recommendations",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796075185318,
+      "tag": "0003_restrict_recommendations_access",
+      "breakpoints": true
     }
   ]
 }

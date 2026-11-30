@@ -1,4 +1,5 @@
 // Generated list of uploaded media. Every image, map, audio clip and font is read through this file.
+import type { Category } from "./events";
 import events_cultura_quitena from "@/assets/parque/events/cultura-quitena.webp.asset.json";
 import events_festival_flores from "@/assets/parque/events/festival-flores.webp.asset.json";
 import events_memorias_quito from "@/assets/parque/events/memorias-quito.webp.asset.json";
@@ -33,6 +34,17 @@ import fonts_CreatoDisplay_Black from "@/assets/parque/fonts/CreatoDisplay-Black
 import fonts_CreatoDisplay_Bold from "@/assets/parque/fonts/CreatoDisplay-Bold.otf.asset.json";
 import fonts_CreatoDisplay_Regular from "@/assets/parque/fonts/CreatoDisplay-Regular.otf.asset.json";
 import fonts_CreatoDisplay_RegularItalic from "@/assets/parque/fonts/CreatoDisplay-RegularItalic.otf.asset.json";
+import icons_afluencia from "@/assets/parque/icons/afluencia.svg.asset.json";
+import icons_caminata from "@/assets/parque/icons/caminata.svg.asset.json";
+import icons_evento_cultural from "@/assets/parque/icons/evento-cultural.svg.asset.json";
+import icons_evento_musical from "@/assets/parque/icons/evento-musical.svg.asset.json";
+import icons_evento_social from "@/assets/parque/icons/evento-social.svg.asset.json";
+import icons_hora from "@/assets/parque/icons/hora.svg.asset.json";
+import icons_llegada from "@/assets/parque/icons/llegada.svg.asset.json";
+import icons_lugar from "@/assets/parque/icons/lugar.svg.asset.json";
+import icons_opinion_registrada from "@/assets/parque/icons/opinion-registrada.svg.asset.json";
+import icons_transporte from "@/assets/parque/icons/transporte.svg.asset.json";
+import events_proyecto_placeholder from "@/assets/parque/events/proyecto-placeholder.svg.asset.json";
 import logoAsset from "@/assets/parque/logo.png.asset.json";
 
 export const logoUrl: string = logoAsset.url;
@@ -42,6 +54,27 @@ const eventImages: Record<string, string> = {
   "festival-flores": events_festival_flores.url,
   "memorias-quito": events_memorias_quito.url,
   "musica-en-vivo": events_musica_en_vivo.url,
+  // The projects share a provisional picture until their own photographs arrive.
+  "proyecto-1": events_proyecto_placeholder.url,
+  "proyecto-2": events_proyecto_placeholder.url,
+  "proyecto-3": events_proyecto_placeholder.url,
+};
+
+const icons = {
+  walk: icons_caminata.url,
+  bus: icons_transporte.url,
+  pin: icons_lugar.url,
+  clock: icons_hora.url,
+  person: icons_afluencia.url,
+  arrival: icons_llegada.url,
+  registered: icons_opinion_registrada.url,
+} as const;
+export type IconKind = keyof typeof icons;
+
+const categoryIcons: Record<Category, string> = {
+  Cultural: icons_evento_cultural.url,
+  Social: icons_evento_social.url,
+  Musical: icons_evento_musical.url,
 };
 
 const audioClips: Record<string, string> = {
@@ -71,6 +104,13 @@ const mapImages: Record<string, string> = {
   "memorias-quito-vertical": maps_memorias_quito_vertical.url,
   "musica-en-vivo-horizontal": maps_musica_en_vivo_horizontal.url,
   "musica-en-vivo-vertical": maps_musica_en_vivo_vertical.url,
+  // The projects' provisional maps are the same drawing as Cultura Quiteña's.
+  ...Object.fromEntries(
+    ["proyecto-1", "proyecto-2", "proyecto-3"].flatMap((id) => [
+      [`${id}-horizontal`, maps_cultura_quitena_horizontal.url],
+      [`${id}-vertical`, maps_cultura_quitena_vertical.url],
+    ]),
+  ),
 };
 
 const fonts: Record<string, string> = {
@@ -83,6 +123,8 @@ const fonts: Record<string, string> = {
   "CreatoDisplay-RegularItalic": fonts_CreatoDisplay_RegularItalic.url,
 };
 
+export const iconUrl = (kind: IconKind): string => icons[kind];
+export const categoryIconUrl = (category: Category): string => categoryIcons[category];
 export const eventImageUrl = (eventId: string): string | undefined => eventImages[eventId];
 export const audioUrl = (clip: string): string | undefined => audioClips[clip];
 export const mapUrl = (eventId: string, layout: "horizontal" | "vertical"): string | undefined =>

@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { accessLink, publicAddress } from "@/parque/access-link";
-import { events } from "@/parque/events";
+import { accessEvents, accessLink, publicAddress } from "@/parque/access-link";
 import { qrModules, qrPng, qrSvg } from "@/parque/qr-export";
 
-const title = "QR de acceso a los eventos · Parque Bicentenario";
-const description = "Códigos QR con los que los visitantes abren la descripción de cada evento.";
+const title = "QR de acceso a los proyectos · Parque Bicentenario";
+const description = "Códigos QR con los que los visitantes abren la descripción de cada proyecto.";
 
 export const Route = createFileRoute("/acceso")({
   head: () => ({
@@ -30,9 +29,9 @@ function Acceso() {
   return (
     <div className="pb">
       <main className="access">
-        <h1>QR de acceso a los eventos</h1>
+        <h1>QR de acceso a los proyectos</h1>
         <p>
-          Cada código abre directamente la descripción de su evento.
+          Cada código abre directamente la descripción de su proyecto.
           {address && (
             <>
               {" "}
@@ -42,7 +41,7 @@ function Acceso() {
         </p>
         {address && (
           <div className="access-grid">
-            {events.map((event) => (
+            {accessEvents.map((event) => (
               <AccessCode key={event.id} address={address} id={event.id} name={event.name} />
             ))}
           </div>

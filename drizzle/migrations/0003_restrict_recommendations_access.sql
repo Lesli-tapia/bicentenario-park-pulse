@@ -1,0 +1,1 @@
+REVOKE ALL ON public.recommendations FROM anon, authenticated;

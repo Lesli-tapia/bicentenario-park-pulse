@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { crowdLevel, detectorSnapshot, parseReading, simulatedSnapshot } from "@/lib/crowd";
 import { normalizeUpstream } from "@/lib/crowd.server";
-import { accessLink, linkedEvent, publicAddress, PUBLISHED_ADDRESS } from "@/parque/access-link";
+import {
+  accessEvents,
+  accessLink,
+  linkedEvent,
+  publicAddress,
+  PUBLISHED_ADDRESS,
+} from "@/parque/access-link";
+import { mainTags, summarize, validateReview } from "@/parque/review-model";
 import { qrModules, qrPngScale, qrSvg } from "@/parque/qr-export";
 import { config, mainEvent, recommendations } from "@/parque/config";
 import { events, routeNodes } from "@/parque/events";
@@ -34,13 +41,30 @@ describe("visitor journey timing", () => {
 });
 
 describe("events and routes", () => {
-  it("has four events, three of them recommendations, on shared map coordinates", () => {
-    expect(events.length).toBe(4);
-    expect(new Set(events.map((e) => e.id)).size).toBe(4);
-    expect(recommendations.length).toBe(3);
+  it("has seven destinations, six of them recommendations, on shared map coordinates", () => {
+    expect(events.length).toBe(7);
+    expect(new Set(events.map((e) => e.id)).size).toBe(7);
+    expect(recommendations.length).toBe(6);
     expect(recommendations[0]?.name).toMatch(/Cultura/);
     expect(route.start[0]).toBeLessThan(route.width);
     expect(route.end[1]).toBeLessThan(route.height);
+  });
+
+  it("gives every destination a category, six reasons and labels taken from them", () => {
+    for (const e of events) {
+      expect(["Cultural", "Social", "Musical"]).toContain(e.category);
+      expect(e.recommendationOptions.length).toBe(6);
+      expect(e.tags.every((t) => e.recommendationOptions.includes(t))).toBe(true);
+    }
+    const projects = events.slice(4);
+    expect(projects.map((e) => e.name)).toEqual(["Proyecto 1", "Proyecto 2", "Proyecto 3"]);
+    for (const e of projects)
+      expect(e).toMatchObject({
+        initialRating: null,
+        category: "Social",
+        crowdSource: "simulation",
+        provisional: true,
+      });
   });
 
   it("connects every origin and destination in both directions", () => {
@@ -79,10 +103,12 @@ describe("QR codes", () => {
     expect(accessLink("no es una dirección")).toBeNull();
   });
 
-  it("builds one access link per event that opens its description", () => {
-    const ids = ["festival-flores", "cultura-quitena", "musica-en-vivo", "memorias-quito"];
-    expect(events.map((e) => e.id).sort()).toEqual([...ids].sort());
-    for (const id of ids) {
+  it("offers access codes only for the three projects", () => {
+    expect(accessEvents.map((e) => e.id)).toEqual(["proyecto-1", "proyecto-2", "proyecto-3"]);
+  });
+
+  it("builds one access link per destination that opens its description", () => {
+    for (const id of events.map((e) => e.id)) {
       const link = accessLink("https://parque.example.com/acceso?x=1", id);
       expect(link).toBe(`https://parque.example.com/acceso?evento=${id}#evento`);
       const url = new URL(link ?? "");
@@ -185,5 +211,56 @@ describe("crowd level", () => {
       stale: true,
     });
     expect(detectorSnapshot(null, now)).toMatchObject({ count: null, level: null });
+  });
+});
+
+describe("visitor opinions", () => {
+  const project = events.find((e) => e.id === "proyecto-1")!;
+  const row = (id = "test-1", extra: Record<string, unknown> = {}) => ({
+    id,
+    session: "anonymous",
+    visit: id,
+    event: project.id,
+    rating: 4,
+    recommend: true,
+    tags: ["Útil", "Informativo"],
+    at: new Date().toISOString(),
+    ...extra,
+  });
+
+  it("shows the two most voted reasons, keeping the event's own order on a tie", () => {
+    expect(mainTags(project)).toEqual(["Innovador", "Interesante"]);
+    expect(mainTags(project, { Útil: 1 })).toEqual(["Útil", "Innovador"]);
+    expect(mainTags(project, { Innovador: 5, Útil: 8, Interesante: 3, Informativo: 6 })).toEqual([
+      "Útil",
+      "Informativo",
+    ]);
+    expect(mainTags(project, { Informativo: 3, Útil: 3 })).toEqual(["Útil", "Informativo"]);
+  });
+
+  it("averages only this event's stars and counts each reason once per opinion", () => {
+    const r = summarize(project, [
+      row("a", { tags: ["Útil", "Útil"] }),
+      row("b", { event: "proyecto-2" }),
+    ]);
+    expect(r.frequencies["Útil"]).toBe(1);
+    expect(r.ratingCount).toBe(1);
+    expect(r.average).toBe(4);
+    expect(summarize(project, []).average).toBeNull();
+  });
+
+  it("rejects another destination, foreign reasons, bad stars, reasons without recommending and bad identifiers", () => {
+    for (const extra of [
+      { event: "otro" },
+      { tags: ["Tranquilo"] },
+      { rating: 0 },
+      { rating: true },
+      { rating: 6 },
+      { recommend: false },
+      { session: "<script>" },
+      { at: "ayer" },
+    ])
+      expect(() => validateReview(row("x", extra), project)).toThrow();
+    expect(validateReview(row("a", { tags: ["Útil", "Útil"] }), project).tags).toEqual(["Útil"]);
   });
 });

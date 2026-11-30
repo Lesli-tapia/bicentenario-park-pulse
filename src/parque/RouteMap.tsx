@@ -1,5 +1,5 @@
 import type { ParkEvent } from "./events";
-import { mapUrl } from "./media";
+import { categoryIconUrl, mapUrl } from "./media";
 import { journey } from "./route";
 
 /** Park map with the dashed route, start and arrival markers and the "you are here" pin. */
@@ -51,7 +51,15 @@ export function RouteMap({
         </text>
       </g>
       <g transform={at(trip.end)}>
-        <circle r="20" fill="var(--brand-orange)" stroke="white" strokeWidth="6" />
+        <image
+          className="destination-marker"
+          href={categoryIconUrl(event.category)}
+          x="-42"
+          y="-108"
+          width="84"
+          height="108"
+          preserveAspectRatio="xMidYMax meet"
+        />
         <text
           x="-28"
           y="-35"

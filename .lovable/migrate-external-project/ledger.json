@@ -110,5 +110,26 @@
     "outcome": "port to vitest + browser check",
     "status": "verified",
     "next_action": "Audio playback could not be heard in the automated check; listen once in the preview"
+  },
+  {
+    "capability": "code: updated source (mi-version): three projects, original icons, categories, uniform cards, per-event recommendation options",
+    "source": "mi-version/public/*",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "schema + public endpoint: shared opinions (GET/POST /api/recommendations)",
+    "source": "mi-version/backend/recommendations.mjs (SQLite)",
+    "outcome": "recreated in Lovable Cloud table recommendations",
+    "status": "verified",
+    "next_action": null
+  },
+  {
+    "capability": "records: shared opinions",
+    "source": "none in the upload (data/recommendations.sqlite is not included)",
+    "outcome": "start empty",
+    "status": "verified",
+    "next_action": null
   }
 ]

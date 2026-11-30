@@ -621,6 +621,97 @@
     min-height: 36px;
     padding: 6px 10px;
   }
+  /* The exhibition's own icons fit the existing icon slots without changing the layout. */
+  .pb img.icon {
+    object-fit: contain;
+  }
+  .pb .original-check {
+    background: transparent;
+  }
+  .pb .original-check .icon,
+  .pb .confirmation .original-check .icon {
+    width: 92px;
+    height: 92px;
+    margin: 0;
+    object-fit: contain;
+  }
+  /* Only the two travel icons on the event description are shown in white. */
+  .pb .hero ~ .actions button img.icon {
+    filter: brightness(0) invert(1);
+  }
+  .pb .hero ~ .actions button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 45px;
+    padding-block: 9px;
+  }
+  .pb .hero ~ .actions button .icon {
+    margin: 0;
+    align-self: center;
+  }
+  .pb .hero ~ .actions button span {
+    display: block;
+    min-width: 0;
+  }
+  .pb .main-tags {
+    animation: pb-fade-in 250ms both;
+  }
+  /* Uniform cards: one-line title, grouped details and the whole photograph (982 x 798). */
+  .pb .card {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .pb .card .event-info {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 12px;
+    min-height: 0;
+  }
+  .pb .card h2 {
+    height: 1.2em;
+    min-height: 1.2em;
+    max-height: 1.2em;
+    white-space: nowrap;
+    overflow: hidden;
+    flex-shrink: 0;
+    margin: 0 0 14px;
+  }
+  .pb .card h2.overflowing-title {
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  }
+  .pb .card p {
+    height: 20px;
+    min-height: 20px;
+    margin: 0 0 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    flex-shrink: 0;
+    align-items: center;
+  }
+  .pb .card p:last-child {
+    margin-bottom: 0;
+  }
+  .pb .card p .icon {
+    margin-top: 0;
+  }
+  .pb .card p span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pb .card .event-photo img {
+    position: static;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 982/798;
+    object-fit: contain;
+    object-position: center;
+  }
   /* /acceso: access QR codes, one per event */
   .pb .access {
     max-width: 1100px;
@@ -715,10 +806,10 @@
       font-size: 36px;
     }
     .pb .card {
-      grid-template-columns: 42% minmax(0, 1fr);
+      grid-template-columns: 52% minmax(0, 1fr);
     }
     .pb .card .event-info {
-      padding: 10px;
+      padding: 4px 10px;
     }
     .pb .chip {
       padding-inline: 14px;
@@ -732,6 +823,7 @@
       --motion-stagger: 0ms;
     }
     .pb .beacon,
+    .pb .main-tags,
     .pb .assist.playing {
       animation: none;
     }
@@ -742,6 +834,11 @@
   50% {
     opacity: 0.35;
     transform: scale(1.45);
+  }
+}
+@keyframes pb-fade-in {
+  from {
+    opacity: 0;
   }
 }
 @keyframes pb-halo {

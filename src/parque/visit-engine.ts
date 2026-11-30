@@ -4,6 +4,8 @@ import { linkedEvent } from "./access-link";
 import { AudioController, routeFiles } from "./audio";
 import { config } from "./config";
 import { getEvent, routeInstructions, type ParkEvent } from "./events";
+import type { ReviewRow } from "./review-model";
+import { anonymousSession, ReviewStore, type EventResults } from "./reviews";
 import { routeProgress } from "./route";
 import { phaseAt, routeDuration, type Phase } from "./timeline";
 
@@ -20,7 +22,6 @@ export const PAGES = [
 ] as const;
 export type Page = (typeof PAGES)[number];
 
-export const RECOMMEND_TAGS = ["ENTRETENIDO", "PARA COMPARTIR", "DIVERTIDO", "AMIGABLE"];
 export const DEMO_STEPS = ["Llegada", "Visita", "Salida", "Valoración", "Reiniciar"];
 
 export type Action =
@@ -36,14 +37,6 @@ export type Action =
   | "finish"
   | "voice";
 
-interface Review {
-  visit: string;
-  event: string;
-  rating: number;
-  recommend: boolean;
-  tags: string[];
-  at: string;
-}
 interface Visit {
   event: string;
   origin: string;
@@ -74,13 +67,14 @@ interface VisitState {
   started?: number | null | undefined;
   durations?: number[] | undefined;
   request?: TransportRequest | null | undefined;
-  review?: Review | null | undefined;
+  review?: ReviewRow | null | undefined;
+  reviewConfirmed?: boolean | undefined;
 }
 
 // The visit is anonymous and stays on the visitor's device.
 const VISIT_KEY = "bicentenario-visit";
 const VISITS_KEY = "bicentenario-visits";
-const REVIEWS_KEY = "bicentenario-reviews";
+const OPINIONS_REFRESH = 15000;
 
 const PHASE_PAGES: Record<Phase, Page> = {
   walking: "ruta",
@@ -122,6 +116,7 @@ export class VisitEngine {
   event: ParkEvent;
   instructions: string[];
   readonly audio: AudioController;
+  readonly reviews = new ReviewStore();
   readonly demo: boolean;
   screen: Page | "" = "";
   error = "";
@@ -134,6 +129,8 @@ export class VisitEngine {
   private durations = fallbackDurations();
   private festivalDurations = fallbackDurations();
   private metadata: Promise<number[]>;
+  private measuredAudio = new Map<string, Promise<number[]>>();
+  private opinionsTimer: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<() => void>();
   private version = 0;
   private frame = 0;
@@ -173,12 +170,14 @@ export class VisitEngine {
 
     this.metadata = this.audio.measure(routeFiles, config.routeFallback).then((values) => {
       this.festivalDurations = values;
-      if (this.event.audio.available) this.durations = values;
+      if (this.event.id === "festival-flores") this.durations = values;
       return values;
     });
 
     window.addEventListener("hashchange", this.onHashChange);
     document.addEventListener("visibilitychange", this.onVisibility);
+    window.addEventListener("storage", this.onStorage);
+    window.addEventListener("online", this.onOnline);
 
     // Resume a journey that was running when the page was closed.
     if (this.state.active && !this.state.completed) {
@@ -197,6 +196,8 @@ export class VisitEngine {
     this.render(true);
     void this.pollCrowd();
     this.tick();
+    void this.refreshOpinions();
+    this.opinionsTimer = setInterval(() => void this.refreshOpinions(), OPINIONS_REFRESH);
   }
 
   // --- subscription -------------------------------------------------------
@@ -216,6 +217,9 @@ export class VisitEngine {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     clearTimeout(this.crowdTimer);
+    clearInterval(this.opinionsTimer);
+    window.removeEventListener("storage", this.onStorage);
+    window.removeEventListener("online", this.onOnline);
     window.removeEventListener("hashchange", this.onHashChange);
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.listeners.clear();
@@ -231,19 +235,38 @@ export class VisitEngine {
     return location.hash.slice(1) || "evento";
   }
 
-  private reviews(): Record<string, Review> {
-    return readJson<Record<string, Review>>(REVIEWS_KEY) ?? {};
+  /** Stars, count and main labels for the current event, from everyone's opinions. */
+  results(): EventResults {
+    return this.reviews.results(this.event);
   }
 
-  /** Local rating: the event's starting score averaged with reviews left on this device. */
-  average(): number {
-    const rows = Object.values(this.reviews()).filter(
-      (r) => (r.event || "festival-flores") === this.event.id,
-    );
-    return (
-      (this.event.initialRating + rows.reduce((sum, r) => sum + r.rating, 0)) / (rows.length + 1)
-    );
+  ratingLabel(): string {
+    const r = this.results();
+    if (r.rating === null) return "Sin valoraciones todavía";
+    const origin = r.demo
+      ? "valoración inicial ficticia"
+      : r.shared
+        ? "opiniones compartidas"
+        : "opiniones locales";
+    return `${r.rating.toFixed(1)} de 5 · ${origin}`;
   }
+
+  /** Sends pending opinions and brings everyone's totals for the event on screen. */
+  private refreshOpinions = async () => {
+    if (this.destroyed || this.page() !== "evento") return;
+    const id = this.event.id;
+    await this.reviews.sync();
+    await this.reviews.refresh(id);
+    if (!this.destroyed && id === this.event.id && this.screen === "evento") this.notify();
+  };
+
+  private onStorage = () => {
+    if (this.screen === "evento") this.notify();
+  };
+
+  private onOnline = () => {
+    void this.reviews.sync();
+  };
 
   crowdText(): string {
     if (this.event.crowdSource !== "api")
@@ -268,11 +291,6 @@ export class VisitEngine {
             ...this.state.visits,
           }),
         );
-      if (this.state.review) {
-        const all = this.reviews();
-        all[this.state.session] = this.state.review;
-        localStorage.setItem(REVIEWS_KEY, JSON.stringify(all));
-      }
     } catch {
       // Storage can be unavailable (private mode); the visit still works in memory.
     }
@@ -301,6 +319,7 @@ export class VisitEngine {
       this.showInstructions = false;
       this.notify();
       window.scrollTo(0, 0);
+      if (page === "evento") void this.refreshOpinions();
     };
     const canTransition =
       !immediate &&
@@ -340,6 +359,18 @@ export class VisitEngine {
     this.audio.texts = this.instructions;
   }
 
+  /** Lengths of an event's recorded route clips; the standard pace when it has none. */
+  private measureEventAudio(event: ParkEvent): Promise<number[]> {
+    if (!event.audio.available) return Promise.resolve(fallbackDurations());
+    if (event.id === "festival-flores") return this.metadata;
+    let measured = this.measuredAudio.get(event.id);
+    if (!measured) {
+      measured = this.audio.measure(event.audio.route, config.routeFallback);
+      this.measuredAudio.set(event.id, measured);
+    }
+    return measured;
+  }
+
   private cancelJourney() {
     this.state.active = false;
     this.state.request = null;
@@ -360,7 +391,10 @@ export class VisitEngine {
     };
     this.event = getEvent(id);
     this.instructions = routeInstructions(this.origin, this.event);
-    this.durations = this.event.audio.available ? [...this.festivalDurations] : fallbackDurations();
+    this.durations = id === "festival-flores" ? [...this.festivalDurations] : fallbackDurations();
+    void this.measureEventAudio(this.event).then((values) => {
+      if (this.event.id === id) this.durations = values;
+    });
     this.syncAudioSources();
     this.save();
     this.go("evento");
@@ -377,6 +411,7 @@ export class VisitEngine {
     this.state.rating = 0;
     this.state.tags = [];
     this.state.review = null;
+    this.state.reviewConfirmed = false;
     this.state.session = uid();
     this.state.durations = [...(recorded ? this.durations : fallbackDurations())];
     this.state.started = Date.now();
@@ -393,7 +428,7 @@ export class VisitEngine {
     this.save();
     this.go(kind === "walk" ? "ruta" : "transporte");
     if (kind === "walk" && recorded)
-      void this.metadata.then((values) => {
+      void this.measureEventAudio(this.event).then((values) => {
         if (
           this.state.active &&
           this.state.kind === "walk" &&
@@ -501,6 +536,8 @@ export class VisitEngine {
     state.active = false;
     state.phase = "completed";
     state.review = {
+      id: state.session,
+      session: anonymousSession(),
       visit: state.session,
       event: this.event.id,
       rating: state.rating,
@@ -508,8 +545,26 @@ export class VisitEngine {
       tags: [],
       at: new Date().toISOString(),
     };
+    // Without a recommendation there are no reasons to choose, so the opinion is final now.
+    if (!recommend) this.commitReview();
     this.save();
     this.go(recommend ? "etiquetas" : "gracias");
+  }
+
+  /** Records the visit's opinion once; it cannot be changed afterwards. */
+  private commitReview() {
+    const state = this.state;
+    if (!state.review || state.reviewConfirmed) return;
+    state.review.tags = state.review.tags.filter((tag) =>
+      this.event.recommendationOptions.includes(tag),
+    );
+    try {
+      void this.reviews.store(state.review);
+    } catch {
+      // An opinion that does not fit the event's rules is not recorded.
+    }
+    state.reviewConfirmed = true;
+    this.save();
   }
 
   // --- actions ------------------------------------------------------------
@@ -538,11 +593,15 @@ export class VisitEngine {
         this.go("gracias");
         break;
       case "tags":
-        if (state.review) state.review.tags = [...state.tags];
+        if (state.review) state.review.tags = [...new Set(state.tags)];
+        this.commitReview();
         this.save();
         this.go("gracias");
         break;
       case "skip-tags":
+        if (state.review) state.review.tags = [];
+        state.tags = [];
+        this.commitReview();
         this.go("gracias");
         break;
       case "more":
@@ -580,7 +639,9 @@ export class VisitEngine {
     const thanked = Boolean(state.review) && !state.finished;
     const mapping: Partial<Record<string, [string[], string]>> = {
       evento: [
-        [event.audio.description, "opciones-movilidad"],
+        event.audio.available
+          ? [event.audio.description, "opciones-movilidad"]
+          : ["opciones-movilidad"],
         event.description + " Escoge caminar al lugar o solicitar transporte.",
       ],
       transporte: [["transporte-solicitado"], "Muestra este QR cuando llegue tu transporte."],
@@ -588,14 +649,17 @@ export class VisitEngine {
         ["transporte-verificado"],
         "Tu transporte ha sido verificado con éxito. Todo está listo para continuar hacia tu destino.",
       ],
-      llegada: [[event.audio.arrival], "Has llegado a tu destino. Disfruta de " + event.name + "."],
+      llegada: [
+        event.audio.available ? [event.audio.arrival] : [],
+        "Has llegado a tu destino. Disfruta de esta experiencia",
+      ],
       valoracion: [
         ["valoracion-evento"],
         "Gracias por participar. Selecciona de una a cinco estrellas. ¿Recomiendas este evento?",
       ],
       etiquetas: [
         ["etiquetas-recomendacion"],
-        "Elige las opciones que más te gusten. Entretenido. Para compartir. Divertido. Amigable.",
+        "Elige las opciones que más te gusten. " + event.recommendationOptions.join(". "),
       ],
       gracias: [
         [thanked ? "agradecimiento" : "despedida"],
@@ -615,10 +679,6 @@ export class VisitEngine {
       text,
       config.audioGap,
     );
-    if (!event.audio.available && (page === "evento" || page === "llegada")) {
-      audio.stop();
-      audio.speak(text);
-    }
   }
 
   /** Exhibitor shortcuts shown only with ?demo=1. */

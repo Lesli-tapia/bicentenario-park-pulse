@@ -5,6 +5,10 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"];
 /** Public address used for the access QR codes when /acceso is opened from a preview or locally. */
 export const PUBLISHED_ADDRESS = "https://bicentenario-park-pulse.lovable.app";
 
+/** The destinations that carry a printed access QR code: the three exhibition projects. */
+export const ACCESS_EVENT_IDS: readonly string[] = ["proyecto-1", "proyecto-2", "proyecto-3"];
+export const accessEvents = events.filter((e) => ACCESS_EVENT_IDS.includes(e.id));
+
 const isEventId = (id: string | null): id is string => events.some((e) => e.id === id);
 
 /** Builds the visitor link that opens one event's description; local-only addresses are rejected. */
