@@ -1,0 +1,35 @@
+﻿import {icon} from './icons.js';
+import {config,event,recommendations,instructions} from './config.js';
+import {routeMap as map} from './route.js';
+import {AudioController,routeFiles} from './audio.js';
+import {phaseAt,routeDuration} from './timeline.js';
+const $=s=>document.querySelector(s),app=$('#app');
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const fresh=()=>({session:uid(),rating:0,tags:[],phase:'selected',completed:false,version:2});
+let state;try{state=JSON.parse(localStorage.getItem('bicentenario-visit'))}catch{}
+if(!state||state.version!==2)state=fresh();
+function reviews(){try{return JSON.parse(localStorage.getItem('bicentenario-reviews'))||{}}catch{return {}}}
+function average(){const rows=Object.values(reviews());return rows.length?rows.reduce((sum,r)=>sum+r.rating,0)/rows.length:4}
+function save(){try{localStorage.setItem('bicentenario-visit',JSON.stringify(state));if(state.review){const all=reviews();all[state.session]=state.review;localStorage.setItem('bicentenario-reviews',JSON.stringify(all))}}catch{}}
+const page=()=>location.hash.slice(1)||'evento';
+function go(p){if(page()===p)render();else location.hash=p}
+const button=(text,action,cls='')=>`<button class="${cls}" data-action="${action}">${text}</button>`;
+const audio=new AudioController(updateVoice);
+let durations=Array(5).fill(config.routeFallback),lastCrowd,frame=0,screen='';
+const metadata=audio.measure(routeFiles,config.routeFallback).then(values=>{durations=values;return values});
+function updateVoice(){const playing=audio.active;const b=$('#assist');if(b){b.classList.toggle('playing',playing);b.setAttribute('aria-label',playing?'Detener audio':'Escuchar información');b.setAttribute('aria-pressed',String(playing));b.innerHTML=playing?'<span class="stop-icon"></span>':icon('voice')}const routeButton=$('[data-action="voice"]');if(routeButton)routeButton.innerHTML=icon('voice')+(audio.routeEnabled?' DETENER INDICACIONES':' INDICACIONES POR VOZ')}
+function cancelJourney(){state.active=false;state.started=null;state.phase='selected';audio.stop();cancelAnimationFrame(frame);save()}
+function start(kind){cancelJourney();state.kind=kind;state.completed=false;state.active=true;state.rating=0;state.tags=[];state.review=null;state.session=uid();state.durations=[...durations];state.started=Date.now();state.phase=kind==='walk'?'walking':'waiting';if(kind==='ride')state.request={id:uid(),event:event.id,at:new Date().toISOString(),session:state.session,demo:true};save();go(kind==='walk'?'ruta':'transporte');if(kind==='walk')metadata.then(values=>{if(state.active&&state.kind==='walk'&&Date.now()-state.started<1000){state.durations=values;save()}})}
+function travelTime(){return state.kind==='walk'?routeDuration(state.durations||durations,config.audioGap)+config.afterRoute:config.wait+config.verified}
+function step(){if(!state.active||state.completed)return;const elapsed=Math.max(0,Date.now()-state.started);const total=routeDuration(state.durations||durations,config.audioGap);const next=phaseAt(state.kind,elapsed,total,config);const pages={walking:'ruta',waiting:'transporte',verified:'verificado',arrived:'llegada',rating:'valoracion'};const wanted=pages[next];
+  if(state.kind==='walk'&&page()==='ruta'){
+    const path=$('#route'),marker=$('#walker');if(path&&marker){const point=path.getPointAtLength(Math.min(1,elapsed/total)*path.getTotalLength());marker.setAttribute('transform',`translate(${point.x} ${point.y})`)}
+    audio.syncRoute(elapsed,state.durations||durations,config.audioGap);
+  }
+  const protectedAudio=(page()==='verificado'||page()==='llegada'||page()==='ruta')&&audio.active;
+  if(next!==state.phase){if(protectedAudio&&wanted!==page())return;const previous=state.phase;state.phase=next;if(next==='rating'){state.active=false}else if((previous==='verified'&&next==='arrived')||(next==='rating')){}save();if(wanted&&wanted!==page())go(wanted)}
+}
+function tick(){step();frame=requestAnimationFrame(tick)}
+function confirm(recommend){if(!state.rating){$('#error').textContent='Selecciona entre una y cinco estrellas para continuar.';return}state.completed=true;state.active=false;state.phase='completed';state.review={visit:state.session,event:event.id,rating:state.rating,recommend,tags:[],at:new Date().toISOString()};save();go(recommend?'etiquetas':'gracias')}
+function assistance(){if(audio.active||audio.routeEnabled){audio.stop();return}if(page()==='ruta'){audio.toggleRoute();$('#instructions').innerHTML='<ol>'+instructions.map(t=>`<li>${t}</li>`).join('')+'</ol>';step();return}const mapping={evento:[['descripcion-festival','opciones-movilidad'],event.description+' Escoge caminar al lugar o solicitar transporte.'],transporte:[['transporte-solicitado'],'Muestra este QR cuando llegue tu transporte.'],verificado:[['transporte-verificado'],'Tu transporte ha sido verificado con éxito. Todo está listo para continuar hacia tu destino.'],llegada:[['llegada-destino'],'Has llegado a tu destino. Disfruta del Festival de las Flores e Interculturalidad.'],valoracion:[['valoracion-evento'],'Gracias por participar. Selecciona de una a cinco estrellas. ¿Recomiendas este evento?'],etiquetas:[['etiquetas-recomendacion'],'Elige las opciones que más te gusten. Entretenido. Para compartir. Divertido. Amigable.'],gracias:[[state.review&&!state.finished?'agradecimiento':'despedida'],state.review&&!state.finished?'Tu opinión nos ayudará a mejorar.':'Gracias por tu atención.'],recomendaciones:[['recomendaciones'],'Creemos que estos lugares podrían interesarte: Cultura Quiteña, Música en Vivo y Memorias de Quito de Noche con Luces.']};const [files,text]=mapping[page()]||[[], ''];$('#audio-text').textContent=text;audio.play(files,text,config.audioGap)}
+function mountVoice(){const old=$('#assist');old?.remove();if(page()!=='ruta'){const b=document.createElement('button');b.id='assist';b.className='assist';b.onclick=assistance;document.body.append(b)}updateVoice()}

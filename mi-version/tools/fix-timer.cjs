@@ -1,0 +1,1 @@
+﻿const fs=require('fs');let s=fs.readFileSync('public/app.js','utf8');s=s.replace('audio.stop();cancelAnimationFrame(frame);save()','audio.stop();save()').replace('go(\'evento\');render();tick();return','go(\'evento\');render();return').replace("go(n===3?'valoracion':'llegada');tick()","go(n===3?'valoracion':'llegada')");fs.writeFileSync('public/app.js',s);

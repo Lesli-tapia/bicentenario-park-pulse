@@ -1,0 +1,28 @@
+﻿import fs from 'node:fs';
+const mode=process.argv[2]||'after';
+const targets=await(await fetch('http://127.0.0.1:9339/json')).json();
+const ws=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+let id=0;const pending=new Map;const errors=[];
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){pending.get(m.id)?.(m);pending.delete(m.id)}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text)};
+const call=(method,params={})=>new Promise(resolve=>{pending.set(++id,resolve);ws.send(JSON.stringify({id,method,params}))});
+const js=async expression=>{const m=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(m.result.exceptionDetails)throw Error(JSON.stringify(m.result.exceptionDetails));return m.result.result.value};
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+await call('Network.enable');await call('Network.setCacheDisabled',{cacheDisabled:true});await call('Runtime.enable');
+const nav=async(page,demo=true)=>{await js("localStorage.setItem('bicentenario-visit',JSON.stringify({...JSON.parse(localStorage.getItem('bicentenario-visit')||'{}'),active:false}))");await call('Page.navigate',{url:'http://localhost:8080/?layoutqa='+Date.now()+(demo?'&demo=1':'')+'#'+page});await pause(450);await js('document.fonts.ready');await pause(80)};
+await nav('evento');const backup=await js('JSON.stringify({...localStorage})');
+const select=async event=>{await js(`localStorage.setItem('bicentenario-visit',JSON.stringify({...JSON.parse(localStorage.getItem('bicentenario-visit')||'{}'),version:2,event:${JSON.stringify(event)},active:false,completed:false}))`)};
+const measure=()=>js(`(()=>{const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}};const el=s=>document.querySelector(s);const font=s=>{const e=el(s);return e?{size:getComputedStyle(e).fontSize,lineHeight:getComputedStyle(e).lineHeight,family:getComputedStyle(e).fontFamily,weight:getComputedStyle(e).fontWeight}:null};return {viewport:{width:innerWidth,height:innerHeight},rootFont:getComputedStyle(document.documentElement).fontSize,phone:box(el('.phone')),header:box(el('header')),logo:box(el('header img')),main:{...box(el('main')),scrollHeight:el('main').scrollHeight,overflow:getComputedStyle(el('main')).overflowY},fonts:{title:font('h1'),body:font('.description'),category:font('.category'),button:font('.actions button'),chip:font('.chip')},hero:el('.hero')?box(el('.hero')):null,map:el('.map')?box(el('.map')):null,chips:[...document.querySelectorAll('.chip')].map(box),overflow:document.documentElement.scrollWidth>innerWidth,overflowing:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left < -1)}).map(e=>e.tagName+'.'+e.className?.baseVal||e.className),internalScroll:[...document.querySelectorAll('.phone,main,#demo,details')].filter(e=>e.scrollHeight>e.clientHeight+1&&['auto','scroll'].includes(getComputedStyle(e).overflowY)).map(e=>e.tagName+'#'+e.id),demo:el('#demo').textContent,assist:el('#assist')?box(el('#assist')):null}})()`);
+const report={mode,cases:[],errors};
+const sizes=[{width:1200,height:700,mobile:false},{width:1200,height:1000,mobile:false},{width:375,height:812,mobile:true},{width:390,height:844,mobile:true},{width:430,height:932,mobile:true},{width:430,height:963,mobile:true}];
+try{
+for(const size of sizes){await call('Emulation.setDeviceMetricsOverride',{...size,deviceScaleFactor:1});await select('festival-flores');await nav('evento');report.cases.push(await measure());if(mode==='before')continue;
+for(const event of ['festival-flores','cultura-quitena','musica-en-vivo','memorias-quito']){await select(event);
+ for(const page of (mode==='final'?['evento','recomendaciones']:['evento','transporte','verificado','ruta','llegada','valoracion','etiquetas','gracias','recomendaciones'])){await nav(page);if(page==='transporte'){await js("location.hash='evento'");await pause(350);await js("document.querySelector('[data-action=ride]').click()");await pause(450)}const m=await measure();if(m.overflow||m.internalScroll.length)throw Error(JSON.stringify({event,page,size,m}));if(m.phone.width>430.1||Math.abs(m.phone.width-Math.min(size.width,430))>1)throw Error('Ancho incorrecto');if(page==='ruta'){const walker=await js("document.querySelector('#walker').getAttribute('transform')");await js("document.querySelector('[data-action=home]').click()");await pause(350);await js("document.querySelector('[data-action=walk]').click()");await pause(500);if(!await js("!!document.querySelector('#walker')"))throw Error('Marcador ausente');}
+ if(size.width===430&&size.height===963&&event==='festival-flores'){const metrics=(await call('Page.getLayoutMetrics')).result;const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:430,height:Math.ceil(metrics.cssContentSize.height),scale:1}});fs.writeFileSync('artifacts/layout-'+page+'-430.png',Buffer.from(shot.result.data,'base64'));}
+ report.results||=[];report.results.push({event,page,size,overflow:m.overflow,internalScroll:m.internalScroll,phoneWidth:m.phone.width});report.checked=(report.checked||0)+1;
+ }
+}
+await nav('evento',false);if(await js("!!document.querySelector('#demo').textContent.trim()"))throw Error('Demo visible en modo normal');
+}
+}finally{await js(`localStorage.clear();Object.entries(JSON.parse(${JSON.stringify(backup)})).forEach(([k,v])=>localStorage.setItem(k,v))`);fs.writeFileSync('artifacts/layout-'+mode+'.json',JSON.stringify(report,null,2));ws.close()}
+console.log(JSON.stringify({mode,checked:report.checked,cases:report.cases,errors}));process.exit(0);

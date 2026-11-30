@@ -1,0 +1,13 @@
+{
+  "host": "0.0.0.0",
+  "port": 8080,
+  "event_id": "evento-principal",
+  "upstream_url": "",
+  "upstream_count_field": "count",
+  "poll_seconds": 2,
+  "stale_seconds": 10,
+  "low_max": 5,
+  "medium_max": 15,
+  "simulation_enabled": false,
+  "simulation_count": 8
+}

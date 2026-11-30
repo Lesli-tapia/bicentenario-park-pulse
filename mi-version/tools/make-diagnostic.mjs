@@ -1,0 +1,1 @@
+﻿import fs from 'node:fs';let s=fs.readFileSync('tools/v2-qa.mjs','utf8');s=s.slice(0,s.indexOf('await call(\'Emulation'));s+=`console.log(await js("document.body.innerHTML.slice(-2000)"));console.log(await js("import('./app.js').then(()=> 'OK').catch(e=>e.stack)"));ws.close();process.exit(0);`;fs.writeFileSync('tools/diagnose.mjs',s);

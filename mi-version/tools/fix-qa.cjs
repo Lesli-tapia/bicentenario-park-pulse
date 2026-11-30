@@ -1,0 +1,1 @@
+﻿const fs=require('fs');let s=fs.readFileSync('tools/browser-qa.mjs','utf8');s=s.replace("url:'http://localhost:8080/'});await new Promise", "url:'http://localhost:8080/?demo=1'});await new Promise").replace("localStorage.removeItem('bicentenario-visit')", "document.querySelectorAll('#demo button')[4].click()");fs.writeFileSync('tools/browser-qa.mjs',s);

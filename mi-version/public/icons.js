@@ -1,0 +1,4 @@
+﻿export const categoryIcons={Cultural:'/assets/icons/Evento cultural.svg',Social:'/assets/icons/Evento social.svg',Musical:'/assets/icons/Evento musical.svg'};
+export const destinationIcon=category=>categoryIcons[category]||categoryIcons.Cultural;
+const original={walk:'Icono de caminata.svg',bus:'Icono de transporte.svg',pin:'Icono de lugar (pantalla de más eventos recomendados).svg',clock:'Icono de hora (Pantalla de mas eventos recomendados).svg',person:'Icono de afluencia (Pantalla de mas eventos recomendados).svg',arrival:'Icono de llegada al destino.svg',registered:'Icono de opinio registrada.svg'};
+export function icon(kind){if(original[kind])return `<img class="icon" src="/assets/icons/${original[kind]}" alt="" aria-hidden="true">`;return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l6-5v16l-6-5H4V9 M18 8q5 4 0 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
