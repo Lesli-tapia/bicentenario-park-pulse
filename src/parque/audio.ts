@@ -1,11 +1,8 @@
-import { audioUrl } from "./media";
-import { segmentAt } from "./timeline";
+import { audioUrl } from "./media-runtime";
 
-export const routeFiles = [1, 2, 3, 4, 5].map((n) => `ruta-0${n}`);
+export const routeFiles = ["ruta-festival-flores"];
 
-const synth = () => (typeof speechSynthesis === "undefined" ? undefined : speechSynthesis);
-
-/** Single audio controller: recorded clips first, the device's voice as a fallback. */
+/** One player for all screens; only the original recorded files are used. */
 export class AudioController {
   generation = 0;
   active = false;
@@ -15,7 +12,7 @@ export class AudioController {
   lastRouteEnd: number | null = null;
   files: string[] | undefined;
   texts: string[] | undefined;
-
+  error = "";
   constructor(private onChange?: () => void) {}
 
   stop() {
@@ -26,9 +23,9 @@ export class AudioController {
     if (this.element) {
       this.element.pause();
       this.element.removeAttribute("src");
+      this.element.load();
       this.element = null;
     }
-    synth()?.cancel();
     this.active = false;
     this.onChange?.();
   }
@@ -38,8 +35,6 @@ export class AudioController {
       files.map(
         (file) =>
           new Promise<number>((resolve) => {
-            const url = audioUrl(file);
-            if (!url) return resolve(fallback);
             const a = new Audio();
             let done = false;
             const end = (value: number) => {
@@ -50,32 +45,27 @@ export class AudioController {
               a.load();
               resolve(value);
             };
-            const timer = setTimeout(() => end(fallback), 4000);
+            const timer = setTimeout(() => end(fallback), 15000);
             a.onloadedmetadata = () =>
               end(Number.isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : fallback);
             a.onerror = () => end(fallback);
             a.preload = "metadata";
-            a.src = url;
+            a.src = audioUrl(file);
           }),
       ),
     );
   }
 
-  async play(files: string[], text: string, gap = 400) {
+  async play(files: string[], _text: string, gap = 400) {
     this.stop();
     const generation = this.generation;
-    this.active = true;
-    this.onChange?.();
-    if (!files.length) {
-      this.speak(text);
-      return;
-    }
-    for (const file of files) {
+    this.error = "";
+    for (let i = 0; i < files.length; i++) {
       if (generation !== this.generation) return;
+      this.active = true;
+      this.onChange?.();
       const ok = await new Promise<boolean>((resolve) => {
-        const url = audioUrl(file);
-        if (!url) return resolve(false);
-        const a = new Audio(url);
+        const a = new Audio(audioUrl(files[i]!));
         this.element = a;
         a.onended = () => resolve(true);
         a.onerror = () => resolve(false);
@@ -83,11 +73,10 @@ export class AudioController {
       });
       if (generation !== this.generation) return;
       if (!ok) {
-        this.stop();
-        this.speak(text);
-        return;
+        this.error = "No se pudo reproducir el audio.";
+        break;
       }
-      await new Promise((resolve) => setTimeout(resolve, gap));
+      if (i < files.length - 1) await new Promise((resolve) => setTimeout(resolve, gap));
     }
     if (generation === this.generation) {
       this.active = false;
@@ -96,84 +85,52 @@ export class AudioController {
     }
   }
 
-  speak(text: string) {
-    const voice = synth();
-    if (!voice) return;
-    this.active = true;
-    this.onChange?.();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "es-EC";
-    u.rate = 0.85;
-    u.onend = u.onerror = () => {
-      this.active = false;
-      this.onChange?.();
-    };
-    voice.speak(u);
-  }
-
   toggleRoute() {
-    if (this.routeEnabled) this.stop();
-    else {
-      this.stop();
-      this.routeEnabled = true;
-      this.active = true;
-      this.onChange?.();
-    }
-  }
-
-  syncRoute(elapsed: number, durations: number[], gap: number) {
-    if (!this.routeEnabled) return;
-    const segment = segmentAt(elapsed, durations, gap);
-    if (!segment) {
-      if ((!this.element || this.element.ended) && this.active) {
+    if (this.routeEnabled && this.element) {
+      if (this.element.paused) {
+        void this.element
+          .play()
+          .then(() => {
+            this.active = true;
+            this.onChange?.();
+          })
+          .catch(() => this.failRoute());
+      } else {
+        this.element.pause();
         this.active = false;
         this.onChange?.();
       }
       return;
     }
-    if (segment.gap) {
-      this.element?.pause();
-      return;
-    }
-    if (segment.index === this.routeIndex) return;
-    this.element?.pause();
-    this.routeIndex = segment.index;
-    const off = () => {
-      this.active = false;
-      this.onChange?.();
-    };
-    if (this.files && !this.files.length) {
-      this.element = null;
-      const text = this.texts?.[segment.index];
-      const voice = synth();
-      if (text && voice) {
-        voice.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "es-EC";
-        u.rate = 1;
-        u.onend = () => {
-          if (segment.index === 4) this.lastRouteEnd = Date.now();
-        };
-        voice.speak(u);
-      }
-      return;
-    }
-    const url = audioUrl((this.files ?? routeFiles)[segment.index] ?? "");
-    if (!url) return off();
-    const a = new Audio(url);
+    this.stop();
+    const file = this.files?.[0];
+    if (!file) return;
+    this.routeEnabled = true;
+    this.active = true;
+    const a = new Audio(audioUrl(file));
     this.element = a;
     a.onended = () => {
-      if (segment.index === routeFiles.length - 1) {
-        this.lastRouteEnd = Date.now();
-        this.active = false;
-        this.routeEnabled = false;
-        this.onChange?.();
-      }
+      this.lastRouteEnd = Date.now();
+      this.active = false;
+      this.onChange?.();
     };
-    a.onloadedmetadata = () => {
-      a.currentTime = Math.min(segment.offset / 1000, Math.max(0, a.duration - 0.02));
-    };
-    a.onerror = off;
-    a.play().catch(off);
+    a.onerror = () => this.failRoute();
+    void a.play().catch(() => this.failRoute());
+    this.onChange?.();
+  }
+
+  private failRoute() {
+    this.error = "No se pudo reproducir el audio. El recorrido contin�a sin sonido.";
+    this.routeEnabled = false;
+    this.active = false;
+    this.onChange?.();
+  }
+
+  /** Media time freezes during pause/buffering and reaches the exact end on ended. */
+  routeElapsed(total: number): number | null {
+    if (!this.routeEnabled || !this.element) return null;
+    const a = this.element;
+    if (a.ended) return total + Math.max(0, Date.now() - (this.lastRouteEnd ?? Date.now()));
+    return Number.isFinite(a.duration) && a.duration > 0 ? (a.currentTime / a.duration) * total : 0;
   }
 }

@@ -9,7 +9,7 @@ import {
 } from "react";
 import { events } from "./events";
 import { Icon } from "./Icon";
-import { eventImageUrl } from "./media";
+import { eventImageUrl, projectImageStyle } from "./media-runtime";
 import { ParqueShell } from "./ParqueShell";
 import { QrCode } from "./QrCode";
 import { RouteMap } from "./RouteMap";
@@ -35,6 +35,28 @@ function Act({
 }
 
 const noopSubscribe = () => () => {};
+function TravelButton({ action }: { action: "walk" | "ride" }) {
+  return (
+    <Act action={action} className={action === "walk" ? "teal" : "primary"}>
+      <Icon kind={action === "walk" ? "walk" : "bus"} />
+      <span>{action === "walk" ? "CAMINAR AL LUGAR" : "SOLICITAR TRANSPORTE"}</span>
+      <svg
+        className="travel-arrow"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12h14m-6-6 6 6-6 6" />
+      </svg>
+    </Act>
+  );
+}
 const zero = () => 0;
 
 export function ParqueApp() {
@@ -52,6 +74,7 @@ export function ParqueApp() {
 
   return (
     <ParqueShell
+      onBack={screen === "ruta" && engine ? () => engine.act("home") : undefined}
       after={
         engine && screen ? (
           <>
@@ -82,13 +105,10 @@ export function ParqueApp() {
         ) : null
       }
     >
-      <main id="app" key={screen}>
+      <main id="app" className={screen === "ruta" ? "walking-screen" : undefined} key={screen}>
         {engine && screen ? (
           <EngineContext.Provider value={engine}>
             <Screen engine={engine} />
-            <p id="audio-text" className="audio-text" role="status">
-              {engine.audioText}
-            </p>
           </EngineContext.Provider>
         ) : null}
       </main>
@@ -119,19 +139,24 @@ function Screen({ engine }: { engine: VisitEngine }) {
       const stars = Math.round(results.rating ?? 0);
       return (
         <>
-          <img
-            className="hero"
-            src={eventImageUrl(event.id)}
-            alt={event.name}
-            width={982}
-            height={798}
-            fetchPriority="high"
-          />
+          {eventImageUrl(event.id) ? (
+            <img
+              className="hero"
+              src={eventImageUrl(event.id)}
+              style={projectImageStyle(event.id)}
+              alt={event.name}
+              width={982}
+              height={798}
+              fetchPriority="high"
+            />
+          ) : (
+            <div className="hero" aria-hidden="true" />
+          )}
           <div id="event-rating" className="rating" aria-label="Valoración del evento">
             {"★".repeat(stars)}
             {"☆".repeat(5 - stars)}
           </div>
-          <p id="rating-label" className="status">
+          <p id="rating-label" className="status event-rating-note">
             {engine.ratingLabel()}
           </p>
           <h1>{event.name}</h1>
@@ -144,24 +169,20 @@ function Screen({ engine }: { engine: VisitEngine }) {
               </span>
             ))}
           </div>
-          <p id="crowd" className="status" aria-live="polite">
-            {engine.crowdText()}
-          </p>
-          <p className="status">
-            A pie: {event.walk} min · {event.place} · {event.accessibility} · {event.time}
-            {event.provisional ? " · Información y ruta provisionales" : ""}
-          </p>
+          <div className="event-secondary">
+            <p id="crowd" className="status" aria-live="polite">
+              {engine.crowdText()}
+            </p>
+            <p className="status">
+              A pie: {event.walk} min · {event.place} · {event.accessibility} · {event.time}
+              {event.provisional ? " · Información y ruta provisionales" : ""}
+            </p>
+          </div>
           <h2>¡ESCOGE TU RUTA!</h2>
           <RouteMap event={event} origin={engine.origin} />
-          <div className="actions">
-            <Act action="walk" className="teal">
-              <Icon kind="walk" />
-              <span>CAMINAR AL LUGAR</span>
-            </Act>
-            <Act action="ride" className="primary">
-              <Icon kind="bus" />
-              <span>SOLICITAR TRANSPORTE</span>
-            </Act>
+          <div className="actions travel-actions">
+            <TravelButton action="walk" />
+            <TravelButton action="ride" />
           </div>
         </>
       );
@@ -205,22 +226,50 @@ function Screen({ engine }: { engine: VisitEngine }) {
             <span className="chip">{event.accessibility}</span>
           </div>
           <RouteMap large event={event} origin={engine.origin} />
-          <Act action="voice" className="teal">
-            <Icon kind="voice" />
-            {engine.audio.routeEnabled ? " DETENER INDICACIONES" : " INDICACIONES POR VOZ"}
-          </Act>
-          <div id="instructions">
-            {engine.showInstructions && (
-              <ol>
-                {engine.instructions.map((text) => (
-                  <li key={text}>{text}</li>
+          <div className="navigation-controls">
+            <Act action="voice" className="teal navigation-voice">
+              <Icon kind="voice" />
+              {engine.audio.routeEnabled
+                ? engine.audio.active
+                  ? " PAUSAR INDICACIONES"
+                  : " REANUDAR INDICACIONES"
+                : " INDICACIONES POR VOZ"}
+            </Act>
+            <div id="instructions" aria-live="polite" aria-atomic="true">
+              <p className="navigation-progress-label">
+                INDICACIÓN {engine.instructionIndex + 1} DE {engine.instructions.length}
+              </p>
+              <div className="navigation-instructions">
+                {engine.instructions.map((text, index) => (
+                  <p
+                    key={`${event.id}-${index}-${index === engine.instructionIndex}`}
+                    className="navigation-instruction"
+                    data-active={index === engine.instructionIndex}
+                    aria-hidden={index !== engine.instructionIndex}
+                  >
+                    {text}
+                  </p>
                 ))}
-              </ol>
-            )}
+              </div>
+            </div>
+            <div
+              className="navigation-progress"
+              role="progressbar"
+              aria-label="Progreso de las indicaciones"
+              aria-valuemin={0}
+              aria-valuemax={engine.instructions.length}
+              aria-valuenow={engine.instructionIndex + 1}
+            >
+              {engine.instructions.map((_, index) => (
+                <span
+                  key={index}
+                  className="navigation-progress-segment"
+                  data-reached={index <= engine.instructionIndex}
+                  aria-hidden="true"
+                />
+              ))}
+            </div>
           </div>
-          <Act action="home" className="skip">
-            VOLVER AL EVENTO
-          </Act>
         </>
       );
     case "verificado":
@@ -358,13 +407,18 @@ function Screen({ engine }: { engine: VisitEngine }) {
                 }}
               >
                 <div className="event-photo">
-                  <img
-                    src={eventImageUrl(e.id)}
-                    alt={e.name}
-                    loading="lazy"
-                    width={982}
-                    height={798}
-                  />
+                  {eventImageUrl(e.id) ? (
+                    <img
+                      src={eventImageUrl(e.id)}
+                      style={projectImageStyle(e.id)}
+                      alt={e.name}
+                      loading="lazy"
+                      width={982}
+                      height={798}
+                    />
+                  ) : (
+                    <div style={{ aspectRatio: "982 / 798" }} aria-hidden="true" />
+                  )}
                 </div>
                 <div className="event-info">
                   <CardTitle name={e.name} />

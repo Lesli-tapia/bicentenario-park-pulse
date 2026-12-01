@@ -57,7 +57,11 @@ describe("events and routes", () => {
       expect(e.tags.every((t) => e.recommendationOptions.includes(t))).toBe(true);
     }
     const projects = events.slice(4);
-    expect(projects.map((e) => e.name)).toEqual(["Proyecto 1", "Proyecto 2", "Proyecto 3"]);
+    expect(projects.map((e) => e.name)).toEqual([
+      "Sintovia",
+      "Chulla Vida",
+      "Red de Apoyo y Servicios Comunitarios",
+    ]);
     for (const e of projects)
       expect(e).toMatchObject({
         initialRating: null,
@@ -69,7 +73,7 @@ describe("events and routes", () => {
 
   it("connects every origin and destination in both directions", () => {
     for (const e of events) {
-      expect(e.audio.route.length).toBe(5);
+      expect(e.audio.route).toEqual(["ruta-" + e.id]);
       for (const origin of Object.keys(routeNodes)) {
         const forward = journey(origin, e.id);
         const back = journey(e.id, origin);

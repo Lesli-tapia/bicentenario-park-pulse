@@ -1,0 +1,23 @@
+1
+00:00:00,190 --> 00:00:03,790
+Avanza por el sendero que conduce
+hacia el área verde del parque.
+
+2
+00:00:04,570 --> 00:00:07,690
+Sigue el camino curvo hasta
+llegar a la zona de descanso.
+
+3
+00:00:08,250 --> 00:00:11,709
+Continúa hacia la derecha,
+en dirección al escenario.
+
+4
+00:00:12,270 --> 00:00:15,870
+Encontrarás el espacio destinado
+a las presentaciones musicales.
+
+5
+00:00:16,290 --> 00:00:17,509
+¡Ya casi has llegado!

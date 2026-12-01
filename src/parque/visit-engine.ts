@@ -7,6 +7,7 @@ import { getEvent, routeInstructions, type ParkEvent } from "./events";
 import type { ReviewRow } from "./review-model";
 import { anonymousSession, ReviewStore, type EventResults } from "./reviews";
 import { routeProgress } from "./route";
+import { navigationCueIndex } from "./navigation-cues";
 import { phaseAt, routeDuration, type Phase } from "./timeline";
 
 export const PAGES = [
@@ -115,6 +116,7 @@ export class VisitEngine {
   state: VisitState;
   event: ParkEvent;
   instructions: string[];
+  instructionIndex = 0;
   readonly audio: AudioController;
   readonly reviews = new ReviewStore();
   readonly demo: boolean;
@@ -137,6 +139,7 @@ export class VisitEngine {
   private crowdTimer: ReturnType<typeof setTimeout> | undefined;
   private destroyed = false;
   private transitioning = false;
+  private journeyRequest = 0;
 
   constructor() {
     const stored = readJson<VisitState>(VISIT_KEY);
@@ -354,8 +357,7 @@ export class VisitEngine {
 
   // --- journey ------------------------------------------------------------
   private syncAudioSources() {
-    this.audio.files =
-      this.event.audio.available && this.origin === "information" ? this.event.audio.route : [];
+    this.audio.files = this.event.audio.available ? this.event.audio.route : [];
     this.audio.texts = this.instructions;
   }
 
@@ -372,6 +374,8 @@ export class VisitEngine {
   }
 
   private cancelJourney() {
+    this.instructionIndex = 0;
+    this.journeyRequest++;
     this.state.active = false;
     this.state.request = null;
     this.state.started = null;
@@ -381,6 +385,7 @@ export class VisitEngine {
   }
 
   selectEvent(id: string) {
+    this.instructionIndex = 0;
     this.cancelJourney();
     this.state = {
       ...fresh(),
@@ -400,10 +405,24 @@ export class VisitEngine {
     this.go("evento");
   }
 
-  private start(kind: "walk" | "ride") {
+  private async start(kind: "walk" | "ride") {
     if (this.state.active) return;
     this.cancelJourney();
-    const recorded = this.event.audio.available && this.origin === "information";
+    const recorded = this.event.audio.available;
+    const request = this.journeyRequest;
+    const selected = this.event.id;
+    const session = this.state.session;
+    const values =
+      kind === "walk" && recorded ? await this.measureEventAudio(this.event) : fallbackDurations();
+    if (
+      request !== this.journeyRequest ||
+      selected !== this.event.id ||
+      session !== this.state.session ||
+      this.destroyed ||
+      this.state.active
+    )
+      return;
+    this.durations = values;
     this.state.kind = kind;
     this.state.completed = false;
     this.state.active = true;
@@ -450,34 +469,45 @@ export class VisitEngine {
     const state = this.state;
     if (this.destroyed || !state.active || state.completed) return;
     const durations = state.durations ?? this.durations;
-    const elapsed = Math.max(0, Date.now() - (state.started ?? 0));
+    let elapsed = Math.max(0, Date.now() - (state.started ?? 0));
     const total = routeDuration(durations, config.routeGap);
+    if (state.kind === "walk") {
+      const mediaElapsed = this.audio.routeElapsed(total);
+      if (mediaElapsed !== null) {
+        elapsed = mediaElapsed;
+        state.started = Date.now() - elapsed;
+      }
+    }
     const next = phaseAt(state.kind, elapsed, total, config);
     const wanted = PHASE_PAGES[next];
     const page = this.page();
 
     if (state.kind === "walk" && page === "ruta") {
+      const seconds =
+        this.audio.routeEnabled && this.audio.element
+          ? this.audio.element.currentTime
+          : elapsed / 1000;
+      const index = navigationCueIndex(this.event.id, seconds);
+      if (index !== this.instructionIndex) {
+        this.instructionIndex = index;
+        this.notify();
+      }
       const path = document.querySelector<SVGPathElement>("#route");
       const marker = document.querySelector("#walker");
       if (path && marker) {
-        const point = path.getPointAtLength(
-          routeProgress(elapsed, durations, config.routeGap) * path.getTotalLength(),
-        );
+        const progress =
+          durations.length === 1
+            ? Math.min(1, elapsed / total)
+            : routeProgress(elapsed, durations, config.routeGap);
+        const point = path.getPointAtLength(progress * path.getTotalLength());
         marker.setAttribute("transform", `translate(${point.x} ${point.y})`);
+        const remaining = path.ownerSVGElement?.querySelector(".route-remaining");
+        remaining?.setAttribute("stroke-dashoffset", String(-progress));
       }
-      this.audio.syncRoute(elapsed, durations, config.routeGap);
     }
     // Let the audio that is playing finish before moving to the next screen.
     const protectedAudio =
       (page === "verificado" || page === "llegada" || page === "ruta") && this.audio.active;
-    if (this.audio.lastRouteEnd && state.kind === "walk") {
-      const late = this.audio.lastRouteEnd - ((state.started ?? 0) + total);
-      if (late > 20) {
-        state.started = (state.started ?? 0) + late;
-        this.save();
-        return;
-      }
-    }
     if (next === state.phase) return;
     if (protectedAudio && wanted !== page) {
       if (page !== "ruta") {
@@ -573,7 +603,7 @@ export class VisitEngine {
     switch (action) {
       case "walk":
       case "ride":
-        this.start(action);
+        void this.start(action);
         break;
       case "home":
         this.cancelJourney();
@@ -624,16 +654,22 @@ export class VisitEngine {
   /** The round voice button: plays the clips for the current screen, or stops them. */
   assistance() {
     const { audio, event, state } = this;
-    if (audio.active || audio.routeEnabled) {
-      audio.stop();
-      return;
-    }
     const page = this.page();
     if (page === "ruta") {
+      if (!audio.routeEnabled) {
+        this.instructionIndex = 0;
+        state.started = Date.now();
+        state.phase = "walking";
+        this.save();
+      }
       audio.toggleRoute();
       this.showInstructions = true;
       this.notify();
       this.step();
+      return;
+    }
+    if (audio.active) {
+      audio.stop();
       return;
     }
     const thanked = Boolean(state.review) && !state.finished;
@@ -671,7 +707,6 @@ export class VisitEngine {
       ],
     };
     const [files, text] = mapping[page] ?? [[], ""];
-    this.audioText = text;
     void audio.play(
       event.audio.available
         ? files

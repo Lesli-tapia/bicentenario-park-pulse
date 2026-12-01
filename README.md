@@ -24,3 +24,13 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Mapas y grabaciones originales
+
+Los cuatro eventos usan los JPG horizontales y los PNG verticales de `Referencias de diseño/Mapa de ruta`, copiados sin modificar a `public/parque/maps`. Los 20 MP3 están en `public/parque/audio` y los SVG originales en `public/parque/icons`. Estos archivos se incluyen en la compilación y no necesitan el proxy de desarrollo de Lovable.
+
+`src/parque/media-runtime.ts` centraliza las referencias manuales y conserva intacto el catálogo generado `media.ts`. `illustrated-routes.ts` define dimensiones, inicio, destino y curvas en las coordenadas originales de cada una de las ocho ilustraciones. `events.ts` asigna descripción, navegación y llegada a cada evento.
+
+El motor `visit-engine.ts` mide la duración del MP3 antes de comenzar. Sin sonido usa esa duración; con sonido usa el reloj del reproductor compartido de `audio.ts`, incluida la pausa y la espera de tres segundos al terminar. No utiliza voces sintéticas.
+
+Para comprobar los cambios: `npm run test`, `npx tsc --noEmit`, `npm run build` y `npm run dev`. Abre `http://localhost:8081/`.

@@ -10,6 +10,20 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    server: {
+      host: "0.0.0.0",
+      port: 8081,
+      strictPort: true,
+      // Uploaded media is served by Lovable hosting, not by the local filesystem.
+      proxy: {
+        "/__l5e/assets-v1/": {
+          target: "https://bicentenario-park-pulse.lovable.app",
+          changeOrigin: true,
+        },
+      },
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
