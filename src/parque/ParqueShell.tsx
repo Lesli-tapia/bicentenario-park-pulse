@@ -22,6 +22,7 @@ export function ParqueShell({
       </svg>
       <div className="phone">
         <header className={onBack ? "navigation-header" : undefined}>
+          <img src={logoUrl} alt="Parque Bicentenario" width={182} height={59} />
           {onBack && (
             <button
               className="navigation-back"
@@ -44,7 +45,6 @@ export function ParqueShell({
               </svg>
             </button>
           )}
-          <img src={logoUrl} alt="Parque Bicentenario" width={182} height={59} />
         </header>
         {children}
       </div>

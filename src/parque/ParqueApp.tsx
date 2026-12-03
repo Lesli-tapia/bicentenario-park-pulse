@@ -74,7 +74,11 @@ export function ParqueApp() {
 
   return (
     <ParqueShell
-      onBack={screen === "ruta" && engine ? () => engine.act("home") : undefined}
+      onBack={
+        (screen === "ruta" || screen === "transporte") && engine
+          ? () => engine.act("home")
+          : undefined
+      }
       after={
         engine && screen ? (
           <>
@@ -209,7 +213,6 @@ function Screen({ engine }: { engine: VisitEngine }) {
             <p className="transport" aria-label="Transporte">
               <Icon kind="bus" />
             </p>
-            <Act action="home">VOLVER AL EVENTO</Act>
           </div>
         </>
       );
