@@ -36,7 +36,8 @@ export type Action =
   | "skip-tags"
   | "more"
   | "finish"
-  | "voice";
+  | "voice"
+  | "arrive";
 
 interface Visit {
   event: string;
@@ -184,12 +185,15 @@ export class VisitEngine {
 
     // Resume a journey that was running when the page was closed.
     if (this.state.active && !this.state.completed) {
-      const next = phaseAt(
-        this.state.kind,
-        Date.now() - (this.state.started ?? 0),
-        routeDuration(this.state.durations ?? this.durations, config.routeGap),
-        config,
-      );
+      const next =
+        this.event.walkOnly && this.state.phase === "walking"
+          ? "walking"
+          : phaseAt(
+              this.state.kind,
+              Date.now() - (this.state.started ?? 0),
+              routeDuration(this.state.durations ?? this.durations, config.routeGap),
+              config,
+            );
       this.state.phase = next;
       if (next === "rating") this.state.active = false;
       if (this.page() !== PHASE_PAGES[next]) location.replace("#" + PHASE_PAGES[next]);
@@ -231,6 +235,7 @@ export class VisitEngine {
 
   // --- derived values -----------------------------------------------------
   get origin() {
+    if (this.event.walkOnly) return "information";
     return this.state.origin || "information";
   }
 
@@ -306,6 +311,11 @@ export class VisitEngine {
 
   private render(immediate = false) {
     const page = this.page();
+    if (this.event.walkOnly && (page === "transporte" || page === "verificado")) {
+      this.cancelJourney();
+      this.go("evento");
+      return;
+    }
     if (!(PAGES as readonly string[]).includes(page)) {
       this.go("evento");
       return;
@@ -406,6 +416,7 @@ export class VisitEngine {
   }
 
   private async start(kind: "walk" | "ride") {
+    if (this.event.walkOnly && kind === "ride") return;
     if (this.state.active) return;
     this.cancelJourney();
     const recorded = this.event.audio.available;
@@ -494,6 +505,18 @@ export class VisitEngine {
       }
       const path = document.querySelector<SVGPathElement>("#route");
       const marker = document.querySelector("#walker");
+      if (this.event.walkOnly) {
+        const recording = this.audio.element;
+        const percent =
+          recording && Number.isFinite(recording.duration) && recording.duration > 0
+            ? Math.min(100, (recording.currentTime / recording.duration) * 100)
+            : 0;
+        const indicator = document.querySelector(".navigation-progress");
+        indicator?.setAttribute("aria-valuenow", String(Math.round(percent)));
+        const segment = indicator?.querySelector<HTMLElement>(".navigation-progress-segment");
+        if (segment)
+          segment.style.background = `linear-gradient(to right, var(--brand-turquoise) ${percent}%, var(--brand-light) ${percent}%)`;
+      }
       if (path && marker) {
         const progress =
           durations.length === 1
@@ -505,6 +528,8 @@ export class VisitEngine {
         remaining?.setAttribute("stroke-dashoffset", String(-progress));
       }
     }
+    // The exhibition route is guidance, never a measurement of physical arrival.
+    if (this.event.walkOnly && state.phase === "walking") return;
     // Let the audio that is playing finish before moving to the next screen.
     const protectedAudio =
       (page === "verificado" || page === "llegada" || page === "ruta") && this.audio.active;
@@ -601,6 +626,21 @@ export class VisitEngine {
   act(action: Action) {
     const state = this.state;
     switch (action) {
+      case "arrive":
+        if (!this.event.walkOnly || this.page() !== "ruta" || !state.active) return;
+        this.audio.stop();
+        state.phase = "arrived";
+        state.started = Date.now() - this.travelTime();
+        state.lastLocation = this.event.id;
+        state.visits ??= {};
+        state.visits[state.session] = {
+          event: this.event.id,
+          origin: this.origin,
+          at: new Date().toISOString(),
+        };
+        this.save();
+        this.go("llegada");
+        break;
       case "walk":
       case "ride":
         void this.start(action);
@@ -656,7 +696,8 @@ export class VisitEngine {
     const { audio, event, state } = this;
     const page = this.page();
     if (page === "ruta") {
-      if (!audio.routeEnabled) {
+      if (!audio.routeEnabled || (event.walkOnly && audio.element?.ended)) {
+        if (event.walkOnly) audio.stop();
         this.instructionIndex = 0;
         state.started = Date.now();
         state.phase = "walking";
@@ -675,10 +716,13 @@ export class VisitEngine {
     const thanked = Boolean(state.review) && !state.finished;
     const mapping: Partial<Record<string, [string[], string]>> = {
       evento: [
-        event.audio.available
-          ? [event.audio.description, "opciones-movilidad"]
-          : ["opciones-movilidad"],
-        event.description + " Escoge caminar al lugar o solicitar transporte.",
+        event.walkOnly
+          ? [event.audio.description]
+          : event.audio.available
+            ? [event.audio.description, "opciones-movilidad"]
+            : ["opciones-movilidad"],
+        event.description +
+          (event.walkOnly ? "" : " Escoge caminar al lugar o solicitar transporte."),
       ],
       transporte: [["transporte-solicitado"], "Muestra este QR cuando llegue tu transporte."],
       verificado: [
@@ -686,7 +730,7 @@ export class VisitEngine {
         "Tu transporte ha sido verificado con éxito. Todo está listo para continuar hacia tu destino.",
       ],
       llegada: [
-        event.audio.available ? [event.audio.arrival] : [],
+        event.audio.available && event.audio.arrival ? [event.audio.arrival] : [],
         "Has llegado a tu destino. Disfruta de esta experiencia",
       ],
       valoracion: [

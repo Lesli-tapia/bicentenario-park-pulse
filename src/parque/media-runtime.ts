@@ -5,15 +5,15 @@ import { eventImageUrl as uploadedEventImageUrl } from "./media";
 const projectImages: Record<string, string | undefined> = {
   "proyecto-1": "/parque/projects/sintovia.jpg",
   "proyecto-2": "/parque/projects/chulla-vida.jpg",
-  "proyecto-3": undefined,
+  "proyecto-3": "/parque/projects/movilidad-en-comunidad.jpeg",
 };
 export const eventImageUrl = (id: string): string | undefined =>
   id in projectImages ? projectImages[id] : uploadedEventImageUrl(id);
 export const projectImageStyle = (id: string) =>
   id === "proyecto-1"
     ? { objectFit: "contain" as const, objectPosition: "center" }
-    : id === "proyecto-2"
-      ? { objectFit: "cover" as const, objectPosition: "50% 45%" }
+    : id === "proyecto-2" || id === "proyecto-3"
+      ? { objectFit: "contain" as const, objectPosition: "center" }
       : undefined;
 
 // Hand-maintained overrides for original reference files. The generated catalog stays intact.
@@ -28,5 +28,5 @@ export const categoryIconUrl = (category: Category): string =>
   `/parque/icons/${categories[category]}`;
 export const mapUrl = (id: string, layout: "horizontal" | "vertical"): string =>
   id.startsWith("proyecto-")
-    ? `/parque/maps/cultura-quitena-${layout}.svg`
+    ? `/parque/maps/auditorio-${layout}.png`
     : `/parque/maps/${id}-${layout}.${layout === "horizontal" ? "jpg" : "png"}`;

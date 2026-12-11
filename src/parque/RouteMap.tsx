@@ -31,7 +31,7 @@ export function RouteMap({
             : "0 0 1082 1453"
       }
       role="img"
-      aria-label={`Ruta desde ${origin} hacia ${event.name}`}
+      aria-label={`Ruta desde ${event.walkOnly ? "A nuestro ritmo" : origin} hacia ${event.name}`}
     >
       <image
         href={mapUrl(event.id, large ? "vertical" : "horizontal")}

@@ -145,7 +145,7 @@ function Screen({ engine }: { engine: VisitEngine }) {
         <>
           {eventImageUrl(event.id) ? (
             <img
-              className="hero"
+              className={event.walkOnly ? "hero project-hero" : "hero"}
               src={eventImageUrl(event.id)}
               style={projectImageStyle(event.id)}
               alt={event.name}
@@ -178,15 +178,23 @@ function Screen({ engine }: { engine: VisitEngine }) {
               {engine.crowdText()}
             </p>
             <p className="status">
-              A pie: {event.walk} min · {event.place} · {event.accessibility} · {event.time}
+              A pie: {event.walk} {event.walkOnly ? "pasos" : "min"} · {event.place} ·{" "}
+              {event.accessibility} · {event.time}
               {event.provisional ? " · Información y ruta provisionales" : ""}
             </p>
           </div>
           <h2>¡ESCOGE TU RUTA!</h2>
+          {event.walkOnly && (
+            <p className="status">
+              Las indicaciones comienzan en A nuestro ritmo, de espaldas a la entrada del auditorio.
+              Regresa a ese punto antes de iniciar. Los pasos son aproximados y dependen de cada
+              persona.
+            </p>
+          )}
           <RouteMap event={event} origin={engine.origin} />
           <div className="actions travel-actions">
             <TravelButton action="walk" />
-            <TravelButton action="ride" />
+            {!event.walkOnly && <TravelButton action="ride" />}
           </div>
         </>
       );
@@ -225,11 +233,23 @@ function Screen({ engine }: { engine: VisitEngine }) {
             para escuchar la ruta guiada.
           </p>
           <div className="chips">
-            <span className="chip">Ruta: {event.walk} min</span>
+            <span className="chip">
+              {event.walkOnly ? `A pie: ${event.walk} pasos` : `Ruta: ${event.walk} min`}
+            </span>
             <span className="chip">{event.accessibility}</span>
           </div>
+          {event.walkOnly && (
+            <p className="status">
+              Inicio: A nuestro ritmo, de espaldas a la entrada. Pasos aproximados. La animación
+              muestra las indicaciones; confirma tu llegada cuando estés en el destino.
+            </p>
+          )}
           <RouteMap large event={event} origin={engine.origin} />
-          <div className="navigation-controls">
+          <div
+            className={
+              event.walkOnly ? "navigation-controls project-navigation" : "navigation-controls"
+            }
+          >
             <Act action="voice" className="teal navigation-voice">
               <Icon kind="voice" />
               {engine.audio.routeEnabled
@@ -260,19 +280,26 @@ function Screen({ engine }: { engine: VisitEngine }) {
               role="progressbar"
               aria-label="Progreso de las indicaciones"
               aria-valuemin={0}
-              aria-valuemax={engine.instructions.length}
-              aria-valuenow={engine.instructionIndex + 1}
+              aria-valuemax={event.walkOnly ? 100 : engine.instructions.length}
+              aria-valuenow={event.walkOnly ? 0 : engine.instructionIndex + 1}
             >
               {engine.instructions.map((_, index) => (
                 <span
                   key={index}
                   className="navigation-progress-segment"
-                  data-reached={index <= engine.instructionIndex}
+                  data-reached={!event.walkOnly && index <= engine.instructionIndex}
                   aria-hidden="true"
                 />
               ))}
             </div>
           </div>
+          {event.walkOnly && (
+            <div className="actions project-arrival-actions">
+              <Act action="arrive" className="primary project-arrival">
+                HE LLEGADO A MI DESTINO
+              </Act>
+            </div>
+          )}
         </>
       );
     case "verificado":

@@ -58,22 +58,30 @@ describe("events and routes", () => {
     }
     const projects = events.slice(4);
     expect(projects.map((e) => e.name)).toEqual([
-      "Sintovia",
+      "Sintovía",
       "Chulla Vida",
-      "Red de Apoyo y Servicios Comunitarios",
+      "Movilidad en comunidad",
     ]);
     for (const e of projects)
       expect(e).toMatchObject({
         initialRating: null,
         category: "Social",
         crowdSource: "simulation",
-        provisional: true,
+        provisional: false,
+        walkOnly: true,
       });
   });
 
   it("connects every origin and destination in both directions", () => {
     for (const e of events) {
-      expect(e.audio.route).toEqual(["ruta-" + e.id]);
+      const projectAudio = {
+        "proyecto-1": "sintovia",
+        "proyecto-2": "chulla-vida",
+        "proyecto-3": "moverse-en-comunidad",
+      };
+      expect(e.audio.route).toEqual([
+        "ruta-" + (projectAudio[e.id as keyof typeof projectAudio] ?? e.id),
+      ]);
       for (const origin of Object.keys(routeNodes)) {
         const forward = journey(origin, e.id);
         const back = journey(e.id, origin);

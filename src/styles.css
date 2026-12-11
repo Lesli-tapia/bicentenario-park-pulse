@@ -288,6 +288,11 @@
     object-fit: cover;
     object-position: 50% 40%;
   }
+  .pb .hero.project-hero {
+    aspect-ratio: auto;
+    height: auto;
+    object-fit: contain;
+  }
   .pb .rating {
     font-family: var(--font-display);
     font-size: 33px;
@@ -618,6 +623,18 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
+  }
+  .pb .project-arrival-actions {
+    margin-top: 36px;
+  }
+  .pb .project-navigation .navigation-voice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .pb .project-navigation .navigation-voice .icon {
+    margin: 0;
   }
   .pb .navigation-controls .navigation-voice {
     width: 290px;

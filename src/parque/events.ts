@@ -1,5 +1,5 @@
 // Conceptual future scenario. Coordinates are on the vertical map, 1082 × 1453.
-import { navigationCues } from "./navigation-cues";
+import { navigationCues, projectDirections } from "./navigation-cues";
 export type Point = readonly [number, number];
 
 export const routeNodes: Record<string, number> = {
@@ -37,6 +37,7 @@ export interface EventAudio {
 export type Category = "Cultural" | "Social" | "Musical";
 
 export interface ParkEvent {
+  walkOnly?: boolean;
   id: string;
   name: string;
   category: Category;
@@ -73,7 +74,10 @@ type EventData = Pick<
   | "recommendationOptions"
 > &
   Partial<
-    Pick<ParkEvent, "initialRating" | "crowdSource" | "audio" | "accessibility" | "provisional">
+    Pick<
+      ParkEvent,
+      "initialRating" | "crowdSource" | "audio" | "accessibility" | "provisional" | "walkOnly"
+    >
   >;
 
 const make = (id: string, data: EventData): ParkEvent => ({
@@ -135,11 +139,11 @@ const projectOptions = [
 const projects = [
   {
     id: "proyecto-1",
-    name: "Sintovia",
+    name: "Sintovía",
     description:
       "Muchas personas adultas mayores con enfermedades crónicas deben acudir con frecuencia a centros de salud públicos. Sintovia les facilita ese camino con un punto de orientación que les informa a dónde dirigirse, qué bus tomar y a qué hora salir y llegar. Además, durante el viaje se monitorea su salud para actuar de inmediato si ocurre una emergencia.",
     tags: ["Innovador", "Interesante"],
-    walk: 5,
+    walk: 8,
     wait: 3,
     crowd: "Media",
   },
@@ -149,17 +153,17 @@ const projects = [
     description:
       "Chulla Vida es una propuesta de turismo del futuro que busca mejorar la experiencia de los adultos mayores mediante una simulación inmersiva ambientada en el año 2050. Integra interfaces accesibles para lentes inteligentes y el acompañamiento de Quitu, un asistente virtual que brinda orientación, seguridad y actividades interactivas, promoviendo un turismo más inclusivo, autónomo y personalizado.",
     tags: ["Útil", "Informativo"],
-    walk: 7,
+    walk: 10,
     wait: 4,
     crowd: "Baja",
   },
   {
     id: "proyecto-3",
-    name: "Red de Apoyo y Servicios Comunitarios",
+    name: "Movilidad en comunidad",
     description:
       "La Red de Apoyo y Servicios Comunitarios para el Adulto Mayor propone conectar a Casa Somos con los vecinos, comercios y servicios de salud del barrio La Floresta, en Quito. Su propósito es que las personas adultas mayores, especialmente quienes viven solas, puedan desplazarse con seguridad, recibir ayuda ante una caída y mantener su autonomía en la vida cotidiana.",
     tags: ["Inspirador", "Innovador"],
-    walk: 6,
+    walk: 14,
     wait: 4,
     crowd: "Media",
   },
@@ -233,10 +237,31 @@ export const events: readonly [ParkEvent, ...ParkEvent[]] = [
       ...data,
       category: "Social",
       recommendationOptions: [...projectOptions],
-      provisional: true,
+      provisional: false,
+      walkOnly: true,
+      audio: {
+        description:
+          "descripcion-" +
+          {
+            "proyecto-1": "sintovia",
+            "proyecto-2": "chulla-vida",
+            "proyecto-3": "moverse-en-comunidad",
+          }[data.id],
+        route: [
+          "ruta-" +
+            {
+              "proyecto-1": "sintovia",
+              "proyecto-2": "chulla-vida",
+              "proyecto-3": "moverse-en-comunidad",
+            }[data.id],
+        ],
+        // No neutral arrival recording is present among the supplied local files.
+        arrival: "",
+        available: true,
+      },
       initialRating: null,
-      place: "Zona de proyectos " + data.id.slice(-1),
-      time: "Horario por confirmar",
+      place: "Auditorio",
+      time: "9 a. m. a 2 p. m.",
       accessibility: "Accesibilidad por confirmar",
     }),
   ),
@@ -246,7 +271,7 @@ export const getEvent = (id?: string | null): ParkEvent =>
   events.find((e) => e.id === id) ?? events[0];
 
 export function routeInstructions(origin: string, event: ParkEvent): string[] {
-  const cues = navigationCues[event.id];
+  const cues = projectDirections[event.id] ?? navigationCues[event.id];
   if (cues) return cues.map((cue) => cue.text);
   return [
     "Inicia en " +

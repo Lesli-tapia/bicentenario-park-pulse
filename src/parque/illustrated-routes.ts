@@ -18,6 +18,42 @@ export const illustratedRoutes: Record<
   string,
   Record<"horizontal" | "vertical", IllustratedRoute>
 > = {
+  "proyecto-1": {
+    horizontal: make(
+      1535,
+      1024,
+      [389, 681],
+      [414, 264],
+      "L530 681 Q541 681 541 670 L541 275 Q541 264 530 264 L414 264",
+    ),
+    vertical: make(
+      1086,
+      1448,
+      [349, 944],
+      [383, 410],
+      "L373 944 Q389 944 389 928 L389 675 Q389 658 406 658 L428 658 Q453 658 453 633 L453 429 Q453 410 434 410 L383 410",
+    ),
+  },
+  "proyecto-2": {
+    horizontal: make(1535, 1024, [376, 787], [1141, 787], "L1141 787"),
+    vertical: make(1086, 1448, [342, 1042], [727, 1042], "L727 1042"),
+  },
+  "proyecto-3": {
+    horizontal: make(
+      1535,
+      1024,
+      [388, 728],
+      [1066, 205],
+      "L803 728 Q815 728 815 716 L815 217 Q815 205 827 205 L1066 205",
+    ),
+    vertical: make(
+      1086,
+      1448,
+      [355, 990],
+      [703, 372],
+      "L578 990 Q593 990 593 975 L593 389 Q593 372 610 372 L703 372",
+    ),
+  },
   "festival-flores": {
     horizontal: make(
       2202,

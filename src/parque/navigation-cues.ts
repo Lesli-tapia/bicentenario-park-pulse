@@ -6,6 +6,28 @@ export interface NavigationCue {
   at: number;
   text: string;
 }
+export const projectDirections: Record<string, readonly NavigationCue[]> = {
+  // Owner-provided route instructions, not a verified verbatim transcript of the MP3.
+  "proyecto-1": [
+    {
+      at: 0,
+      text: "Ubícate en el punto de información de A nuestro ritmo, de espaldas a la entrada del auditorio. Da un paso hacia la derecha, continúa seis pasos hacia el frente y, finalmente, da un paso hacia la izquierda.",
+    },
+  ],
+  "proyecto-2": [
+    {
+      at: 0,
+      text: "Ubícate en el punto de información de A nuestro ritmo, de espaldas a la entrada del auditorio. Dirígete hacia la derecha y avanza diez pasos en línea recta.",
+    },
+  ],
+  "proyecto-3": [
+    {
+      at: 0,
+      text: "Ubícate en el punto de información de A nuestro ritmo, de espaldas a la entrada del auditorio. Avanza tres pasos hacia la derecha. Después, dirígete hacia el interior del auditorio y avanza ocho pasos. Finalmente, avanza tres pasos hacia la derecha.",
+    },
+  ],
+};
+
 export const navigationCues: Record<string, readonly NavigationCue[]> = {
   "festival-flores": [
     { at: 0.138, text: "Comienza avanzando por el sendero que tienes frente a ti." },
